@@ -6,15 +6,11 @@ import { LANGS } from '../i18n/translations'
 const SYMBOLS = Object.keys(PAIRS)
 const TIMEFRAMES = ['5m', '15m', '1h', '4h']
 
-// Geometric gold/emerald "Z" formed by a zone rectangle + candlestick wicks.
 function ZonexLogo({ size = 26 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      {/* Zone box */}
       <rect x="4" y="6" width="24" height="20" rx="3" stroke="#f59e0b" strokeWidth="1.5" opacity="0.35" />
-      {/* Diagonal "Z" stroke */}
       <path d="M8 10H24L8 22H24" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      {/* Emerald candle accents */}
       <line x1="11" y1="7" x2="11" y2="13" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="21" y1="19" x2="21" y2="25" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
@@ -52,7 +48,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         <DataBadge dataSource={dataSource} tr={tr} />
       </div>
 
-      {/* Language switcher */}
       <div className="flex rounded-lg border border-edge bg-ink p-0.5">
         {LANGS.map((code) => (
           <button
@@ -67,7 +62,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </div>
 
-      {/* Pair selector */}
       <select
         value={symbol}
         onChange={(e) => onSymbol(e.target.value)}
@@ -78,7 +72,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </select>
 
-      {/* Timeframe selector */}
       <div className="flex rounded-lg border border-edge bg-ink p-0.5">
         {TIMEFRAMES.map((tf) => (
           <button
@@ -93,7 +86,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </div>
 
-      {/* Price ticker */}
       <div className="flex items-center gap-2 rounded-lg border border-edge bg-ink px-3 py-1.5">
         <Activity size={14} className={up ? 'text-bull' : 'text-bear'} />
         <span className="tabular text-sm font-bold">{price != null ? formatPrice(symbol, price) : '—'}</span>
