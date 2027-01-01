@@ -1,11 +1,12 @@
 // Cloudflare Pages Function: /api/market
-// Proxies Twelve Data (gold/forex) and Binance Vision / Bybit (crypto) so API keys stay server-side.
+// Crypto (BTCUSDT): Kraken Public API (100% free, no key, no US geo-block)
+// Gold & Forex (XAUUSD, EURUSD): Finnhub (FINNHUB_API_KEY) with Twelve Data fallback
 
-const TD_BASE = 'https://api.twelvedata.com'
-const BINANCE_VISION_BASE = 'https://binance.vision'
-const BYBIT_BASE = 'https://bybit.com'
+const FINNHUB_BASE = 'https://finnhub.io'
+const KRAKEN_BASE = 'https://kraken.com'
+const TD_BASE = 'https://twelvedata.com'
 
-const CRYPTO = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
+const CRYPTO = new Set(['BTCUSDT'])
 
 function cors() {
   return {
@@ -27,89 +28,122 @@ export async function onRequestGet(context) {
   const type = url.searchParams.get('type') || 'candles'
 
   try {
+    // 1. Crypto : Kraken en direct (gratuit, sans clé, fonctionne toujours sur Cloudflare)
     if (CRYPTO.has(symbol)) {
-      return await cryptoResponse(symbol, interval, outputsize, type)
+      return await krakenResponse(symbol, interval, outputsize, type)
     }
+
+    // 2. Or & Forex : Finnhub en priorité si la clé est présente
+    if (context.env.FINNHUB_API_KEY) {
+      try {
+        return await finnhubResponse(context.env.FINNHUB_API_KEY, symbol, interval, outputsize, type)
+      } catch (_) {
+        // Bascule sur Twelve Data si Finnhub limite l'endpoint
+      }
+    }
+
+    // 3. Secours Or & Forex : Twelve Data
     return await twelveDataResponse(context, symbol, interval, outputsize, type)
   } catch (err) {
     return json({ error: err.message || 'Upstream request failed' }, 502)
   }
 }
 
-async function cryptoResponse(symbol, interval, outputsize, type) {
-  // 1. Tentative via Binance Data Vision (pas de blocage géographique US/Cloudflare)
-  try {
-    if (type === 'price') {
-      const res = await fetch(`${BINANCE_VISION_BASE}/api/v3/ticker/price?symbol=${symbol}`)
-      if (res.ok) {
-        const data = await res.json()
-        return json({ source: 'binance', price: Number(data.price) })
-      }
-    } else {
-      const res = await fetch(
-        `${BINANCE_VISION_BASE}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${outputsize}`,
-      )
-      if (res.ok) {
-        const raw = await res.json()
-        const candles = raw.map((k) => ({
-          time: Math.floor(k[0] / 1000),
-          open: Number(k[1]),
-          high: Number(k[2]),
-          low: Number(k[3]),
-          close: Number(k[4]),
-          volume: Number(k[5]),
-        }))
-        return json({ source: 'binance', candles })
-      }
-    }
-  } catch (_) {
-    // Fallback automatique vers Bybit si Binance Vision échoue
-  }
+async function krakenResponse(symbol, interval, outputsize, type) {
+  const pair = symbol === 'BTCUSDT' ? 'XBTUSDT' : symbol
+  const KRAKEN_INT = { '5m': 5, '15m': 15, '1h': 60, '4h': 240 }
+  const kInt = KRAKEN_INT[interval] || 15
 
-  // 2. Fallback via Bybit API v5
-  const BYBIT_INTERVAL = { '5m': '5', '15m': '15', '1h': '60', '4h': '240' }
-  const bybitInterval = BYBIT_INTERVAL[interval] || '15'
+  const headers = { 'User-Agent': 'ZonexAI/1.0' }
 
   if (type === 'price') {
-    const res = await fetch(`${BYBIT_BASE}/v5/market/tickers?category=spot&symbol=${symbol}`)
-    if (!res.ok) throw new Error(`Bybit HTTP ${res.status}`)
+    const res = await fetch(`${KRAKEN_BASE}/Ticker?pair=${pair}`, { headers })
+    if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
     const data = await res.json()
-    const price = Number(data?.result?.list?.[0]?.lastPrice)
-    if (!price) throw new Error('Bybit price missing')
-    return json({ source: 'bybit', price })
+    if (data.error?.length) throw new Error(data.error.join(', '))
+    const firstKey = Object.keys(data.result || {})[0]
+    const price = Number(data.result?.[firstKey]?.c?.[0])
+    if (!price) throw new Error('Kraken price missing')
+    return json({ source: 'kraken', price })
   }
 
-  const res = await fetch(
-    `${BYBIT_BASE}/v5/market/kline?category=spot&symbol=${symbol}&interval=${bybitInterval}&limit=${outputsize}`,
-  )
-  if (!res.ok) throw new Error(`Bybit HTTP ${res.status}`)
+  const res = await fetch(`${KRAKEN_BASE}/OHLC?pair=${pair}&interval=${kInt}`, { headers })
+  if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
   const data = await res.json()
-  const list = data?.result?.list || []
-  const candles = list
-    .map((k) => ({
-      time: Math.floor(Number(k[0]) / 1000),
-      open: Number(k[1]),
-      high: Number(k[2]),
-      low: Number(k[3]),
-      close: Number(k[4]),
-      volume: Number(k[5]),
-    }))
-    .sort((a, b) => a.time - b.time)
+  if (data.error?.length) throw new Error(data.error.join(', '))
+  const firstKey = Object.keys(data.result || {}).find((k) => k !== 'last')
+  const raw = (data.result?.[firstKey] || []).slice(-outputsize)
 
-  return json({ source: 'bybit', candles })
+  const candles = raw.map((k) => ({
+    time: Number(k[0]),
+    open: Number(k[1]),
+    high: Number(k[2]),
+    low: Number(k[3]),
+    close: Number(k[4]),
+    volume: Number(k[6]) || 0,
+  }))
+
+  return json({ source: 'kraken', candles })
+}
+
+async function finnhubResponse(apiKey, symbol, interval, outputsize, type) {
+  const FH_SYMBOL = {
+    XAUUSD: 'OANDA:XAU_USD',
+    EURUSD: 'OANDA:EUR_USD',
+  }
+  const FH_RES = { '5m': '5', '15m': '15', '1h': '60', '4h': '240' }
+  const SEC_PER_BAR = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400 }
+
+  const fhSymbol = FH_SYMBOL[symbol] || symbol
+
+  if (type === 'price') {
+    const res = await fetch(
+      `${FINNHUB_BASE}/quote?symbol=${encodeURIComponent(fhSymbol)}&token=${encodeURIComponent(apiKey)}`,
+    )
+    if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`)
+    const data = await res.json()
+    if (!data.c || Number(data.c) <= 0) throw new Error('Finnhub quote empty')
+    return json({ source: 'finnhub', price: Number(data.c) })
+  }
+
+  const resolution = FH_RES[interval] || '15'
+  const stepSec = SEC_PER_BAR[interval] || 900
+  const to = Math.floor(Date.now() / 1000)
+  const from = to - outputsize * stepSec
+
+  const res = await fetch(
+    `${FINNHUB_BASE}/forex/candle?symbol=${encodeURIComponent(fhSymbol)}&resolution=${resolution}&from=${from}&to=${to}&token=${encodeURIComponent(apiKey)}`,
+  )
+  if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`)
+  const data = await res.json()
+
+  if (data.s !== 'ok' || !Array.isArray(data.t) || data.t.length === 0) {
+    throw new Error('Finnhub candles unavailable')
+  }
+
+  const candles = data.t.map((time, i) => ({
+    time: Number(time),
+    open: Number(data.o[i]),
+    high: Number(data.h[i]),
+    low: Number(data.l[i]),
+    close: Number(data.c[i]),
+    volume: Number(data.v?.[i]) || 0,
+  }))
+
+  return json({ source: 'finnhub', candles })
 }
 
 async function twelveDataResponse(context, symbol, interval, outputsize, type) {
   const apiKey = context.env.TWELVEDATA_API_KEY
   if (!apiKey) {
-    return json({ error: 'TWELVEDATA_API_KEY not configured on the server', source: 'demo' }, 503)
+    return json({ error: 'No API key configured on the server', source: 'demo' }, 503)
   }
   const tdSymbol = symbol.replace(/([A-Z]{3})([A-Z]{3})$/, '$1/$2')
   const TD_INTERVAL = { '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h' }
   const tdInterval = TD_INTERVAL[interval] || interval
 
   const cacheKey = `td:${type}:${tdSymbol}:${tdInterval}:${outputsize}`
-  const TTL_SECONDS = 20
+  const TTL_SECONDS = 30
   const memo = globalThis.__tdCache || (globalThis.__tdCache = new Map())
 
   const readCache = async () => {
