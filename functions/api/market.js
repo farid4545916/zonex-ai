@@ -39,7 +39,7 @@ export async function onRequestGet(context) {
     }
     return await twelveDataResponse(context, symbol, interval, outputsize, type)
   } catch (err) {
-    return json({ error: err.message || 'Upstream request failed' }, 502)
+    return json({ error: err.message || 'Upstream request failed' }, 500)
   }
 }
 
