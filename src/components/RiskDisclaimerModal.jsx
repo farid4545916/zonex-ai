@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ShieldAlert, CheckSquare, Square } from "lucide-react";
 
-const DISCLAIMER_KEY = "zonex_risk_accepted_v1";
+const DISCLAIMER_KEY = "zonex_risk_accepted_v2";
 
 export default function RiskDisclaimerModal({ lang = "fr" }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     try {
-      const accepted = localStorage.getItem(DISCLAIMER_KEY);
-      if (!accepted) setOpen(true);
+      if (localStorage.getItem(DISCLAIMER_KEY) === "1") {
+        setOpen(false);
+      }
     } catch {
-      setOpen(true);
+      /* ignore */
     }
   }, []);
 
@@ -31,9 +32,8 @@ export default function RiskDisclaimerModal({ lang = "fr" }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-2xl border border-amber-500/40 bg-[#16181f] p-6 text-gray-100 shadow-2xl">
-        {/* En-tête */}
         <div className="mb-4 flex items-center gap-3">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
             <AlertTriangle className="h-6 w-6" />
@@ -52,7 +52,6 @@ export default function RiskDisclaimerModal({ lang = "fr" }) {
           </div>
         </div>
 
-        {/* Contenu de la mise en garde */}
         <div className="max-h-60 overflow-y-auto space-y-3 rounded-xl border border-white/10 bg-[#0d0e12] p-4 text-xs leading-relaxed text-gray-300">
           {isFr ? (
             <>
@@ -89,14 +88,13 @@ export default function RiskDisclaimerModal({ lang = "fr" }) {
               </p>
               <p>
                 <strong className="text-white">3. Responsible Trading:</strong>{" "}
-                Never risk money you cannot afford to lose. You are solely responsible for your own
+                Never risk money you cannot afford to lose. You remain solely responsible for your own
                 financial decisions.
               </p>
             </>
           )}
         </div>
 
-        {/* Case à cocher obligatoire */}
         <button
           type="button"
           onClick={() => setChecked(!checked)}
@@ -114,7 +112,6 @@ export default function RiskDisclaimerModal({ lang = "fr" }) {
           </span>
         </button>
 
-        {/* Bouton de validation */}
         <button
           type="button"
           onClick={handleAccept}
