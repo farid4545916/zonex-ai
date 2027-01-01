@@ -1,17 +1,14 @@
 // AI market-analysis engine (Smart Money Concepts flavour).
-// Real analysis runs through Gemini when VITE_GEMINI_API_KEY is set; the local
-// technical engine is used only as a fallback so the app still works offline.
-// Both engines emit their narrative in the active UI language (fr/en).
+// Real analysis is proxied through the /api/analyze Cloudflare Pages Function,
+// so the Gemini key lives server-side only. When that proxy reports "not
+// configured" (HTTP 503) or is unreachable, the local technical engine takes
+// over so the app still works offline. Both engines emit their narrative in the
+// active UI language (fr/en).
 
 import { PAIRS } from './marketApi'
 import { t } from '../i18n/translations'
 
-const GEMINI_MODEL = 'gemini-3.5-flash-lite'
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent'
-
-function geminiKey() {
-  return import.meta.env.VITE_GEMINI_API_KEY || ''
-}
+export const ANALYZE_ENDPOINT = '/api/analyze'
 
 export const CREDIT_COST = 0.5
 
@@ -227,66 +224,58 @@ function systemPrompt(lang) {
   )
 }
 
-// Strip optional ```json … ``` markdown fences some models wrap JSON in anyway.
-function extractJson(raw) {
-  let s = String(raw || '').trim()
-  const fence = s.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i)
-  if (fence) s = fence[1].trim()
-  // Fall back to the first {...} block if there's stray prose around it.
-  if (!s.startsWith('{')) {
-    const brace = s.indexOf('{')
-    const lastBrace = s.lastIndexOf('}')
-    if (brace !== -1 && lastBrace > brace) s = s.slice(brace, lastBrace + 1)
-  }
-  return JSON.parse(s)
-}
-
-// Returns the parsed plan on success, or { __error: string } describing the
-// exact HTTP status / API message so the UI can surface it verbatim.
+// Routes through the /api/analyze Cloudflare Function so GEMINI_API_KEY stays
+// server-side. Returns the parsed plan on success, null when no proxy is
+// reachable in a way that implies "not configured", or { __error: string }
+// describing the exact upstream status/message so the UI can surface it verbatim.
 async function callGemini(prompt, candles, symbol, lang) {
-  const key = geminiKey()
-  if (!key) return null
   const sample = candles.slice(-40).map((c) => [c.time, c.open, c.high, c.low, c.close])
-  const userMsg = `${prompt}\n\nSymbol: ${symbol}\nLatest OHLC samples (time,o,h,l,c):\n${JSON.stringify(sample)}`
 
   try {
-    const res = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(key)}`, {
+    const res = await fetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt(lang) }] },
-        contents: [{ role: 'user', parts: [{ text: userMsg }] }],
-        generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
-      }),
+      body: JSON.stringify({ prompt, symbol, candles: sample, lang }),
     })
 
-    if (!res.ok) {
-      let detail = ''
-      try {
-        const errBody = await res.json()
-        detail = errBody?.error?.message || JSON.stringify(errBody)
-      } catch {
-        detail = await res.text().catch(() => '')
-      }
-      throw new Error(`HTTP ${res.status} ${res.statusText}${detail ? ' — ' + detail : ''}`)
-    }
+    const payload = await res.json().catch(() => ({}))
 
-    const json = await res.json()
-    const text = json.candidates?.[0]?.content?.parts?.[0]?.text
-    if (!text) throw new Error('Empty Gemini response (no candidates returned)')
-    return extractJson(text)
+    // Server signals "no key configured" → behave like the pre-proxy local path.
+    if (res.status === 503) return null
+
+    if (!res.ok) {
+      throw new Error(payload.error || `HTTP ${res.status} ${res.statusText}`)
+    }
+    if (payload.error) throw new Error(payload.error)
+
+    return payload.plan ?? payload
   } catch (err) {
     console.error(
-      `[aiAnalyzer] Gemini API call FAILED (${GEMINI_MODEL}): ${err.message}. Falling back to the local technical engine for this analysis.`,
+      '[aiAnalyzer] /api/analyze call FAILED:',
+      err.message,
+      '- falling back to local technical engine.',
       err,
     )
     return { __error: err.message }
   }
 }
 
-/** True when real LLM analysis is available. */
-export function hasLiveAI() {
-  return Boolean(geminiKey())
+/**
+ * True when the server-side proxy reports Gemini configured. The key itself is
+ * never visible to the browser, so this asks /api/analyze directly (a HEAD-less
+ * probe with an empty body returns 503 "not configured" or 400 "missing input").
+ */
+export async function hasLiveAI() {
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    return res.status !== 503 && res.status !== 404
+  } catch {
+    return false
+  }
 }
 
 /**

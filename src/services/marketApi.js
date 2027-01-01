@@ -1,13 +1,13 @@
 // Market data engine.
-// - BTCUSDT   -> Binance public REST (no key required), polled live every 5s.
-// - XAUUSD / EURUSD -> Twelve Data REST using VITE_TWELVEDATA_API_KEY.
-//   When that key is missing we fall back to the synthetic generator and flag
-//   the feed as "demo" so the UI can show a Demo Data badge.
+// All provider calls go through the Cloudflare Pages Function at /api/market,
+// so Twelve Data and Binance credentials live server-side only.
+// The synthetic generator remains as a last-resort fallback when the proxy is
+// unreachable (offline dev, upstream outage) — flagged as 'demo' for the UI badge.
 
 export const PAIRS = {
-  XAUUSD: { base: 3575.0, vol: 0.0012, tick: 0.01, decimals: 2, label: 'Gold / USD', provider: 'twelvedata', tdSymbol: 'XAU/USD' },
-  EURUSD: { base: 1.0845, vol: 0.0006, tick: 0.00001, decimals: 5, label: 'Euro / USD', provider: 'twelvedata', tdSymbol: 'EUR/USD' },
-  BTCUSDT: { base: 97250, vol: 0.0035, tick: 0.5, decimals: 1, label: 'Bitcoin / USDT', provider: 'binance' },
+  XAUUSD: { base: 3575.0, vol: 0.0012, tick: 0.01, decimals: 2, label: 'Gold / USD', tdSymbol: 'XAU/USD' },
+  EURUSD: { base: 1.0845, vol: 0.0006, tick: 0.00001, decimals: 5, label: 'Euro / USD', tdSymbol: 'EUR/USD' },
+  BTCUSDT: { base: 97250, vol: 0.0035, tick: 0.5, decimals: 1, label: 'Bitcoin / USDT' },
 }
 
 export const TIMEFRAMES = {
@@ -17,21 +17,20 @@ export const TIMEFRAMES = {
   '4h': 4 * 60 * 60,
 }
 
-const BINANCE_BASE_URL = 'https://api.binance.com'
-const TWELVE_DATA_BASE_URL = 'https://api.twelvedata.com'
-
-function twelveDataKey() {
-  return import.meta.env.VITE_TWELVEDATA_API_KEY || ''
-}
+const MARKET_ENDPOINT = '/api/market'
 
 /**
- * Which provider is actually serving this symbol right now.
- * Returns 'binance' | 'twelvedata' | 'demo'.
+ * Which provider served the last successful response for this symbol.
+ * Updated by fetchCandles/fetchLastPrice; defaults to 'proxy' until proven demo.
  */
+const sourceCache = {}
+
 export function dataSourceFor(symbol) {
-  const meta = PAIRS[symbol] ?? PAIRS.XAUUSD
-  if (meta.provider === 'binance') return 'binance'
-  return twelveDataKey() ? 'twelvedata' : 'demo'
+  return sourceCache[symbol] || 'proxy'
+}
+
+function rememberSource(symbol, src) {
+  sourceCache[symbol] = src
 }
 
 // ── Synthetic fallback ───────────────────────────────────────────────────────
@@ -125,85 +124,43 @@ export function formatPrice(symbol, value) {
   return Number(value).toFixed(meta.decimals)
 }
 
-// ── Live providers ───────────────────────────────────────────────────────────
+// ── Proxy-backed live providers ──────────────────────────────────────────────
 
-async function fetchBinance(symbol, tf, count) {
-  const url = `${BINANCE_BASE_URL}/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${count}`
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Binance HTTP ${res.status}`)
-  const raw = await res.json()
-  const decimals = PAIRS[symbol]?.decimals ?? 2
-  return raw.map((k) => ({
-    time: Math.floor(k[0] / 1000),
-    open: round(+k[1], decimals),
-    high: round(+k[2], decimals),
-    low: round(+k[3], decimals),
-    close: round(+k[4], decimals),
-    volume: +k[5],
-  }))
-}
-
-async function fetchTwelveData(symbol, tf, count) {
-  const key = twelveDataKey()
-  if (!key) throw new Error('No Twelve Data API key configured')
-  const tdSymbol = PAIRS[symbol]?.tdSymbol ?? symbol
-  const url =
-    `${TWELVE_DATA_BASE_URL}/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${tf}` +
-    `&outputsize=${count}&apikey=${encodeURIComponent(key)}`
-  const res = await fetch(url)
-  const json = await res.json()
-  if (json.status === 'error') throw new Error(json.message || 'Twelve Data error')
-  const decimals = PAIRS[symbol]?.decimals ?? 2
-  return (json.values || [])
-    .map((v) => ({
-      time: Math.floor(new Date(v.datetime).getTime() / 1000),
-      open: round(+v.open, decimals),
-      high: round(+v.high, decimals),
-      low: round(+v.low, decimals),
-      close: round(+v.close, decimals),
-      volume: +v.volume || 0,
-    }))
-    .sort((a, b) => a.time - b.time)
+async function requestMarket(params) {
+  const qs = new URLSearchParams(params).toString()
+  const res = await fetch(`${MARKET_ENDPOINT}?${qs}`)
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.error) {
+    throw new Error(json.error || `API HTTP ${res.status}`)
+  }
+  return json
 }
 
 /**
- * Fetch candles from the correct live provider for the symbol, else fall back
- * to the synthetic generator. Never throws — the chart always gets usable data.
+ * Fetch candles from the /api/market proxy, else fall back to the synthetic
+ * generator. Never throws — the chart always gets usable data.
  * Resolves to `{ candles, source }`.
  */
 export async function fetchCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
-  const source = dataSourceFor(symbol)
   try {
-    if (source === 'binance') return { candles: await fetchBinance(symbol, tf, count), source }
-    if (source === 'twelvedata') return { candles: await fetchTwelveData(symbol, tf, count), source }
-    return { candles: generateCandles(symbol, tf, count), source: 'demo' }
+    const json = await requestMarket({ symbol, interval: tf, outputsize: String(count), type: 'candles' })
+    const src = json.source === 'binance' ? 'binance' : 'twelvedata'
+    rememberSource(symbol, src)
+    return { candles: json.candles, source: src }
   } catch (err) {
-    console.warn('[marketApi] live fetch failed, using synthetic data:', err.message)
+    console.warn('[marketApi] proxy fetch failed, using synthetic data:', err.message)
+    rememberSource(symbol, 'demo')
     return { candles: generateCandles(symbol, tf, count), source: 'demo' }
   }
 }
 
-/** Latest traded price — cheap ticker call used by the 5s poller. */
+/** Latest traded price — used by the 5s poller. */
 export async function fetchLastPrice(symbol = 'BTCUSDT') {
-  const source = dataSourceFor(symbol)
   const decimals = PAIRS[symbol]?.decimals ?? 2
   try {
-    if (source === 'binance') {
-      const res = await fetch(`${BINANCE_BASE_URL}/api/v3/ticker/price?symbol=${symbol}`)
-      if (!res.ok) throw new Error(`Binance HTTP ${res.status}`)
-      const json = await res.json()
-      return round(+json.price, decimals)
-    }
-    if (source === 'twelvedata') {
-      const key = twelveDataKey()
-      const tdSymbol = PAIRS[symbol]?.tdSymbol ?? symbol
-      const res = await fetch(
-        `${TWELVE_DATA_BASE_URL}/quote?symbol=${encodeURIComponent(tdSymbol)}&apikey=${encodeURIComponent(key)}`,
-      )
-      const json = await res.json()
-      if (json.status === 'error') throw new Error(json.message || 'Twelve Data error')
-      return round(+json.close, decimals)
-    }
+    const json = await requestMarket({ symbol, type: 'price' })
+    rememberSource(symbol, json.source === 'binance' ? 'binance' : 'twelvedata')
+    return round(json.price, decimals)
   } catch (err) {
     console.warn('[marketApi] price poll failed:', err.message)
   }
