@@ -1,6 +1,6 @@
 // Market data engine.
 // All provider calls go through the Cloudflare Pages Function at /api/market,
-// with a direct browser fallback for public crypto data before falling back to 'demo'.
+// with direct browser fallbacks for crypto data before falling back to 'demo'.
 
 export const PAIRS = {
   XAUUSD: { base: 3575.0, vol: 0.0012, tick: 0.01, decimals: 2, label: 'Gold / USD', tdSymbol: 'XAU/USD' },
@@ -118,7 +118,7 @@ export function formatPrice(symbol, value) {
   return Number(value).toFixed(meta.decimals)
 }
 
-// ── Live providers (Proxy + Direct Crypto Fallback) ──────────────────────────
+// ── Live providers (Proxy + Direct Browser Crypto Fallbacks) ─────────────────
 
 async function requestMarket(params) {
   const qs = new URLSearchParams(params).toString()
@@ -130,11 +130,11 @@ async function requestMarket(params) {
   return json
 }
 
-async function fetchDirectBinanceCandles(symbol, interval, limit) {
-  const res = await fetch(
-    `https://binance.com{symbol}&interval=${interval}&limit=${limit}`
-  )
-  if (!res.ok) throw new Error(`Direct Binance HTTP ${res.status}`)
+async function fetchDirectCryptoCandles(symbol, interval, limit) {
+  // 1. Binance Vision (CORS autorisé, sans restriction géographique)
+  const url = `https://binance.vision{symbol}&interval=${interval}&limit=${limit}`
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Binance Vision HTTP ${res.status}`)
   const raw = await res.json()
   return raw.map((k) => ({
     time: Math.floor(k[0] / 1000),
@@ -146,29 +146,33 @@ async function fetchDirectBinanceCandles(symbol, interval, limit) {
   }))
 }
 
-async function fetchDirectBinancePrice(symbol) {
-  const res = await fetch(`https://binance.com{symbol}`)
-  if (!res.ok) throw new Error(`Direct Binance Price HTTP ${res.status}`)
+async function fetchDirectCryptoPrice(symbol) {
+  const url = `https://binance.vision{symbol}`
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`Binance Vision Price HTTP ${res.status}`)
   const data = await res.json()
   return Number(data.price)
 }
 
 export async function fetchCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
+  // Pour la crypto, on interroge directement Binance Vision en priorité (rapide, gratuit, illimité)
+  if (CRYPTO_SYMBOLS.has(symbol)) {
+    try {
+      const candles = await fetchDirectCryptoCandles(symbol, tf, count)
+      rememberSource(symbol, 'binance')
+      return { candles, source: 'binance' }
+    } catch (directErr) {
+      console.warn('[marketApi] direct binance failed, trying proxy:', directErr.message)
+    }
+  }
+
   try {
     const json = await requestMarket({ symbol, interval: tf, outputsize: String(count), type: 'candles' })
+    if (!json.candles || json.candles.length === 0) throw new Error('Empty candles')
     const src = json.source || 'twelvedata'
     rememberSource(symbol, src)
     return { candles: json.candles, source: src }
   } catch (err) {
-    if (CRYPTO_SYMBOLS.has(symbol)) {
-      try {
-        const candles = await fetchDirectBinanceCandles(symbol, tf, count)
-        rememberSource(symbol, 'binance')
-        return { candles, source: 'binance' }
-      } catch (directErr) {
-        console.warn('[marketApi] direct binance failed:', directErr.message)
-      }
-    }
     console.warn('[marketApi] proxy fetch failed, using synthetic data:', err.message)
     rememberSource(symbol, 'demo')
     return { candles: generateCandles(symbol, tf, count), source: 'demo' }
@@ -177,20 +181,22 @@ export async function fetchCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
 
 export async function fetchLastPrice(symbol = 'BTCUSDT') {
   const decimals = PAIRS[symbol]?.decimals ?? 2
+
+  if (CRYPTO_SYMBOLS.has(symbol)) {
+    try {
+      const price = await fetchDirectCryptoPrice(symbol)
+      rememberSource(symbol, 'binance')
+      return round(price, decimals)
+    } catch (_) {
+      /* fall through to proxy */
+    }
+  }
+
   try {
     const json = await requestMarket({ symbol, type: 'price' })
     rememberSource(symbol, json.source || 'twelvedata')
     return round(json.price, decimals)
   } catch (err) {
-    if (CRYPTO_SYMBOLS.has(symbol)) {
-      try {
-        const price = await fetchDirectBinancePrice(symbol)
-        rememberSource(symbol, 'binance')
-        return round(price, decimals)
-      } catch (_) {
-        /* fall through */
-      }
-    }
     console.warn('[marketApi] price poll failed:', err.message)
   }
   return null
