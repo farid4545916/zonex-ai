@@ -199,3 +199,8 @@ function json(body, status = 200) {
     headers: { 'Content-Type': 'application/json', ...cors() },
   })
 }
+/** Re-fetch just the most recent candle so the forming bar tracks live price. */
+export async function refreshLatestCandle(symbol, tf) {
+  const { candles } = await fetchCandles(symbol, tf, 2)
+  return candles[candles.length - 1] ?? null
+}
