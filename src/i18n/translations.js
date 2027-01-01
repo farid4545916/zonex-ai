@@ -59,6 +59,49 @@ const STRINGS = {
 
     // AI output language directive sent alongside the prompt
     respondIn: 'Réponds exclusivement en français.',
+
+    // Credits badge
+    rechargeTooltip: '+ Recharger',
+
+    // Monetization modal (shared)
+    modalTitle: 'Recharger vos crédits',
+    tabBroker: 'Accès VIP gratuit',
+    tabCrypto: 'Recharge crypto instantanée',
+    close: 'Fermer',
+    currentBalance: (c) => `Solde actuel : ${c} crédits`,
+    creditsUnit: 'crédits',
+
+    // Tab 1 — Partner broker free access
+    brokerHeadline: (name) => `Obtenez +${25} crédits gratuits via notre partenaire ${name}`,
+    brokerStep1Title: 'Ouvrez un compte',
+    brokerStep1Body: (name) => `Créez votre compte de trading chez ${name} via notre lien partenaire.`,
+    brokerStep2Title: 'Déposez le minimum',
+    brokerStep2Body: (min, max) => `Effectuez un dépôt initial de ${min}$ à ${max}$ pour activer l’offre.`,
+    brokerStep3Title: 'Entrez votre ID de compte',
+    brokerStep3Body: 'Saisissez votre identifiant MT4/MT5 ci-dessous pour débloquer vos crédits.',
+    openAccountBtn: (name) => `Ouvrir un compte ${name}`,
+    brokerIdPlaceholder: 'Votre ID de compte MT4 / MT5',
+    claimBonusBtn: 'Réclamer les crédits',
+    claimedAlready: 'Bonus déjà réclamé sur cet appareil.',
+    invalidBrokerId: 'Veuillez saisir un ID de compte valide (au moins 4 chiffres).',
+    bonusUnlocked: (amount) => `+${amount} crédits ajoutés à votre solde !`,
+
+    // Tab 2 — Crypto top-up
+    cryptoHeadline: 'Choisissez un pack de crédits',
+    payWith: 'Payer avec USDT (TRC20 / BEP20)',
+    mostPopular: 'Le plus populaire',
+    selectPackBtn: 'Sélectionner',
+    selectedPack: (pack) => `Pack sélectionné : ${pack}`,
+    walletAddressLabel: 'Adresse du portefeuille',
+    copyBtn: 'Copier',
+    copiedBtn: 'Copié !',
+    qrPlaceholder: 'Code QR',
+    txidLabel: 'Hash de transaction (TxID)',
+    txidPlaceholder: 'Collez le TxID de votre paiement TRC20 / BEP20',
+    verifyPaymentBtn: 'Vérifier le paiement',
+    paymentSubmitted: 'Transaction soumise — vérification en attente.',
+    amountDueLabel: 'Montant dû',
+    backToPacksBtn: '← Changer de pack',
   },
 
   en: {
@@ -116,6 +159,49 @@ const STRINGS = {
 
     // AI output language directive
     respondIn: 'Respond exclusively in English.',
+
+    // Credits badge
+    rechargeTooltip: '+ Recharge',
+
+    // Monetization modal (shared)
+    modalTitle: 'Recharge your credits',
+    tabBroker: 'Free VIP Access',
+    tabCrypto: 'Instant Crypto Top-Up',
+    close: 'Close',
+    currentBalance: (c) => `Current balance: ${c} credits`,
+    creditsUnit: 'credits',
+
+    // Tab 1 — Partner broker free access
+    brokerHeadline: (name) => `Get +25 free credits through our partner ${name}`,
+    brokerStep1Title: 'Open an account',
+    brokerStep1Body: (name) => `Create your trading account with ${name} via our partner link.`,
+    brokerStep2Title: 'Make the minimum deposit',
+    brokerStep2Body: (min, max) => `Fund your account with a $${min}–$${max} initial deposit to activate the offer.`,
+    brokerStep3Title: 'Enter your Account ID',
+    brokerStep3Body: 'Submit your MT4/MT5 account ID below to unlock your credits.',
+    openAccountBtn: (name) => `Open ${name} Account`,
+    brokerIdPlaceholder: 'Your MT4 / MT5 Account ID',
+    claimBonusBtn: 'Claim Credits',
+    claimedAlready: 'Bonus already claimed on this device.',
+    invalidBrokerId: 'Please enter a valid account ID (at least 4 digits).',
+    bonusUnlocked: (amount) => `+${amount} credits added to your balance!`,
+
+    // Tab 2 — Crypto top-up
+    cryptoHeadline: 'Choose a credit pack',
+    payWith: 'Pay with USDT (TRC20 / BEP20)',
+    mostPopular: 'Most Popular',
+    selectPackBtn: 'Select',
+    selectedPack: (pack) => `Selected pack: ${pack}`,
+    walletAddressLabel: 'Wallet address',
+    copyBtn: 'Copy',
+    copiedBtn: 'Copied!',
+    qrPlaceholder: 'QR Code',
+    txidLabel: 'Transaction Hash (TxID)',
+    txidPlaceholder: 'Paste your TRC20 / BEP20 payment TxID',
+    verifyPaymentBtn: 'Verify Payment',
+    paymentSubmitted: 'Transaction submitted — verification pending.',
+    amountDueLabel: 'Amount due',
+    backToPacksBtn: '← Change pack',
   },
 }
 

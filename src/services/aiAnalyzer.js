@@ -209,20 +209,9 @@ function buildMarkers(swings, bos, last) {
   return markers.sort((a, b) => a.time - b.time)
 }
 
-// ── Gemini routing (real AI analysis) ────────────────────────────────────────
-
-function systemPrompt(lang) {
-  const tr = t(lang)
-  return (
-    'You are a disciplined Smart Money Concepts trading analyst. Reply ONLY with JSON: ' +
-    '{"bias":"bullish|bearish","entry":number,"stopLoss":number,"takeProfit":number,' +
-    '"zones":[{"kind":"demand|supply","low":number,"high":number,"note":string}],' +
-    '"explanation":string}. Use the supplied candles\' actual price scale. ' +
-    'Place stop-loss beyond the nearest invalidating swing and target at least 1:2 risk-reward. ' +
-    tr.respondIn +
-    ' The "note" and "explanation" fields must be written in that same language.'
-  )
-}
+// ── Gemini routing (real AI analysis, proxied server-side) ───────────────────
+// The system prompt and language directive now live in functions/api/analyze.js;
+// the browser only sends the user prompt, symbol, candles and lang.
 
 // Routes through the /api/analyze Cloudflare Function so GEMINI_API_KEY stays
 // server-side. Returns the parsed plan on success, null when no proxy is

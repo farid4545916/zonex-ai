@@ -1,17 +1,29 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import Navbar from './components/Navbar'
 import ChartContainer from './components/ChartContainer'
 import { resetChartDrawings } from './components/chartBridge'
 import AiSidebar from './components/AiSidebar'
+import MonetizationModal from './components/MonetizationModal'
 import { fetchCandles } from './services/marketApi'
 import { analyzeMarket, CREDIT_COST } from './services/aiAnalyzer'
 import { loadLang, saveLang, t, STEP_KEYS } from './i18n/translations'
+import { CREDITS_STORAGE_KEY, START_CREDITS } from './config/monetization'
 
-const START_CREDITS = 3.0
+function loadCredits() {
+  try {
+    const raw = localStorage.getItem(CREDITS_STORAGE_KEY)
+    const n = Number(raw)
+    if (Number.isFinite(n) && n >= 0) return n
+  } catch {
+    /* SSR / privacy mode */
+  }
+  return START_CREDITS
+}
 
 export default function App() {
   const [lang, setLang] = useState(loadLang)
   const tr = t(lang)
+  const [showMonetize, setShowMonetize] = useState(false)
 
   const [symbol, setSymbol] = useState('XAUUSD')
   const [timeframe, setTimeframe] = useState('15m')
@@ -19,7 +31,7 @@ export default function App() {
   const [prevClose, setPrevClose] = useState(null)
   const [dataSource, setDataSource] = useState('demo') // 'binance' | 'twelvedata' | 'demo'
 
-  const [credits, setCredits] = useState(START_CREDITS)
+  const [credits, setCredits] = useState(loadCredits)
   const [messages, setMessages] = useState([])
   const [steps, setSteps] = useState([])
   const [analysis, setAnalysis] = useState(null)
@@ -27,6 +39,19 @@ export default function App() {
 
   const chartElRef = useRef(null)
   const candlesRef = useRef([])
+
+  // Persist every balance change so credits survive reloads.
+  useEffect(() => {
+    try {
+      localStorage.setItem(CREDITS_STORAGE_KEY, String(credits))
+    } catch {
+      /* ignore */
+    }
+  }, [credits])
+
+  function addCredits(amount) {
+    setCredits((c) => +(c + amount).toFixed(2))
+  }
 
   function changeLang(next) {
     setLang(next)
@@ -68,6 +93,7 @@ export default function App() {
     if (loading) return
     if (credits < CREDIT_COST) {
       setMessages((m) => [...m, { role: 'assistant', text: tr.outOfCredits }])
+      setShowMonetize(true)
       return
     }
     if (!candlesRef.current.length) {
@@ -145,10 +171,19 @@ export default function App() {
             analysis={analysis}
             credits={credits}
             onSend={runAnalysis}
+            onRecharge={() => setShowMonetize(true)}
             tr={tr}
           />
         </section>
       </main>
+
+      <MonetizationModal
+        open={showMonetize}
+        onClose={() => setShowMonetize(false)}
+        credits={credits}
+        tr={tr}
+        onAddCredits={addCredits}
+      />
     </div>
   )
 }

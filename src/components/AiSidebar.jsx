@@ -56,7 +56,7 @@ function PlanCard({ analysis, symbol, tr }) {
   )
 }
 
-export default function AiSidebar({ symbol, loading, messages, steps, analysis, onSend, credits, tr }) {
+export default function AiSidebar({ symbol, loading, messages, steps, analysis, onSend, credits, tr, onRecharge }) {
   const [input, setInput] = useState('')
   const feedRef = useRef(null)
 
@@ -79,10 +79,19 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
           <Sparkles size={16} className="text-gold" />
           <h2 className="text-sm font-semibold">{tr.aiCoPilot}</h2>
         </div>
-        <div className="flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-gold border border-gold/20">
+        <button
+          onClick={onRecharge}
+          title={tr.rechargeTooltip}
+          aria-label={tr.rechargeTooltip}
+          className="group relative flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-gold border border-gold/20 transition hover:border-gold/60 hover:bg-gold/10"
+        >
           <Coins size={13} />
           <span className="tabular">{credits.toFixed(2)} {tr.credits}</span>
-        </div>
+          {/* Hover tooltip: "+ Recharge" */}
+          <span className="pointer-events-none absolute right-0 top-full z-10 mt-1.5 whitespace-nowrap rounded-md border border-edge bg-panelAlt px-2 py-1 text-[10px] font-semibold text-gray-200 opacity-0 shadow-lg transition group-hover:opacity-100">
+            {tr.rechargeTooltip}
+          </span>
+        </button>
       </div>
 
       {/* Chat feed */}

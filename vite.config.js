@@ -194,6 +194,41 @@ function pagesFunctionsDev() {
     }
   }
 
+  // Mirrors functions/api/payment.js for local dev. Without a NOWPayments key it
+  // reports the payment as pending rather than auto-crediting, so the UI flow is
+  // exercised honestly offline.
+  async function handlePayment(bodyRaw, env, res) {
+    let body
+    try {
+      body = JSON.parse(bodyRaw || '{}')
+    } catch {
+      return send(res, { error: 'Invalid JSON body' }, 400)
+    }
+    const packs = { starter: 30, pro: 100, vip: 500 }
+    const price = { starter: 12, pro: 29, vip: 79 }
+    const credits = packs[body.packId]
+    if (!credits) return send(res, { error: 'Unknown pack' }, 400)
+    if (!body.txid) return send(res, { error: 'Missing transaction hash (TxID)' }, 400)
+
+    const nowKey = env.VITE_NOWPAYMENTS_API_KEY
+    if (nowKey) {
+      try {
+        const r = await fetch('https://api.nowpayments.io/v1/invoice/' + encodeURIComponent(body.txid.trim()), {
+          headers: { 'x-api-key': nowKey },
+        })
+        if (r.ok) {
+          const d = await r.json().catch(() => ({}))
+          const paid = ['finished', 'confirmed'].includes(d.pay_status) && Number(d.price_amount || 0) >= price[body.packId] - 0.01
+          if (paid) return send(res, { status: 'verified', credits, message: `+${credits} credits unlocked.` })
+          return send(res, { status: 'pending', message: 'Payment detected, awaiting confirmation.' })
+        }
+      } catch (err) {
+        console.warn('[pages-functions-dev] NOWPayments lookup failed:', err.message)
+      }
+    }
+    return send(res, { status: 'pending', message: 'Verification pending — TxID recorded.' })
+  }
+
   return {
     name: 'pages-functions-dev',
     // configureServer runs only for the dev server; a production build never
@@ -211,6 +246,13 @@ function pagesFunctionsDev() {
               return res.end()
             }
             return await handleAnalyze(await readBody(req), env, res)
+          }
+          if (url.pathname === '/api/payment') {
+            if (req.method === 'OPTIONS') {
+              res.statusCode = 204
+              return res.end()
+            }
+            return await handlePayment(await readBody(req), env, res)
           }
           return send(res, { error: `Unknown route ${url.pathname}` }, 404)
         } catch (err) {
