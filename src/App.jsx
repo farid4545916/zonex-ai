@@ -30,7 +30,7 @@ export default function App() {
   const [timeframe, setTimeframe] = useState('15m')
   const [price, setPrice] = useState(null)
   const [prevClose, setPrevClose] = useState(null)
-  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'bybit' | 'twelvedata' | 'finnhub' | 'demo'
+  const [dataSource, setDataSource] = useState('demo')
 
   const [credits, setCredits] = useState(loadCredits)
   const [messages, setMessages] = useState([])
@@ -41,7 +41,6 @@ export default function App() {
   const chartElRef = useRef(null)
   const candlesRef = useRef([])
 
-  // Persist every balance change so credits survive reloads.
   useEffect(() => {
     try {
       localStorage.setItem(CREDITS_STORAGE_KEY, String(credits))
@@ -60,7 +59,6 @@ export default function App() {
     document.documentElement.lang = next
   }
 
-  // Called by the chart once data loads: seed price ticker + cache candles for analysis.
   const handleTick = useCallback(async (close, candles, source) => {
     setPrice(close)
     setDataSource(source)
@@ -108,10 +106,8 @@ export default function App() {
     setLoading(true)
     setAnalysis(null)
 
-    // Start the (possibly LLM-backed) computation immediately…
     const pending = analyzeMarket(candlesRef.current, symbol, prompt, lang)
 
-    // …while revealing the checklist progressively (labels in active language).
     const fresh = STEP_KEYS.map((key) => ({ label: tr[key], done: false }))
     setSteps(fresh)
     for (let i = 0; i < fresh.length; i++) {
@@ -153,7 +149,6 @@ export default function App() {
       />
 
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left / top: chart */}
         <section className="flex min-h-[50vh] flex-1 flex-col lg:min-h-0 lg:w-[70%] lg:flex-none">
           <ChartContainer
             containerRef={chartElRef}
@@ -164,7 +159,6 @@ export default function App() {
           />
         </section>
 
-        {/* Right / bottom: AI co-pilot */}
         <section className="min-h-0 flex-1 lg:h-auto lg:w-[30%] lg:flex-none">
           <AiSidebar
             symbol={symbol}
