@@ -73,7 +73,6 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
 
   return (
     <aside className="flex h-full flex-col bg-panel border-t lg:border-t-0 lg:border-l border-edge">
-      {/* Credits badge */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-edge">
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-gold" />
@@ -87,14 +86,12 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
         >
           <Coins size={13} />
           <span className="tabular">{credits.toFixed(2)} {tr.credits}</span>
-          {/* Hover tooltip: "+ Recharge" */}
           <span className="pointer-events-none absolute right-0 top-full z-10 mt-1.5 whitespace-nowrap rounded-md border border-edge bg-panelAlt px-2 py-1 text-[10px] font-semibold text-gray-200 opacity-0 shadow-lg transition group-hover:opacity-100">
             {tr.rechargeTooltip}
           </span>
         </button>
       </div>
 
-      {/* Chat feed */}
       <div ref={feedRef} className="scroll-thin flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {messages.length === 0 && !loading && (
           <div className="flex h-full flex-col items-center justify-center text-center gap-2 px-4">
@@ -116,7 +113,6 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
           </div>
         ))}
 
-        {/* Progressive checklist while analysing */}
         {(loading || steps.length > 0) && (
           <div className="rounded-xl border border-edge bg-panelAlt p-3 animate-fadeUp">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
@@ -134,7 +130,6 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
         {analysis && <PlanCard analysis={analysis} symbol={symbol} tr={tr} />}
       </div>
 
-      {/* Quick actions */}
       <div className="flex flex-wrap gap-2 px-4 pb-2">
         {QUICK_ACTION_KEYS.map((key) => (
           <button
@@ -148,7 +143,6 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
         ))}
       </div>
 
-      {/* Input bar */}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -172,7 +166,6 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
         </button>
       </form>
 
-      {/* Disclaimer */}
       <div className="flex items-start gap-2 border-t border-edge px-4 py-2.5 text-[11px] leading-snug text-muted/70">
         <Info size={13} className="mt-0.5 shrink-0" />
         <span>{tr.disclaimer}</span>
