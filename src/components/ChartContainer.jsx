@@ -20,17 +20,17 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
 
     const chart = createChart(el, {
       layout: {
-        background: { color: '#16181f' },
+        background: { color: '#101827' },
         textColor: '#8b93a7',
         fontSize: 12,
       },
       grid: {
-        vertLines: { color: '#1e2130' },
-        horzLines: { color: '#1e2130' },
+        vertLines: { color: '#1c293b' },
+        horzLines: { color: '#1c293b' },
       },
       crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: '#262a35' },
-      timeScale: { borderColor: '#262a35', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: '#273449' },
+      timeScale: { borderColor: '#273449', timeVisible: true, secondsVisible: false },
       autoSize: true,
     })
 
