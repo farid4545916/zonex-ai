@@ -1,10 +1,9 @@
 // Cloudflare Pages Function: /api/market
 // Crypto (BTCUSDT): Kraken Public API (100% free, no key, no US geo-block)
-// Gold & Forex (XAUUSD, EURUSD): Finnhub (FINNHUB_API_KEY) with Twelve Data fallback
+// Gold & Forex (XAUUSD, EURUSD): Twelve Data (TWELVEDATA_API_KEY) with 60s cache
 
-const FINNHUB_BASE = 'https://finnhub.io'
-const KRAKEN_BASE = 'https://kraken.com'
-const TD_BASE = 'https://twelvedata.com'
+const KRAKEN_HOST = 'https://kraken.com'
+const TD_HOST = 'https://twelvedata.com'
 
 const CRYPTO = new Set(['BTCUSDT'])
 
@@ -28,21 +27,9 @@ export async function onRequestGet(context) {
   const type = url.searchParams.get('type') || 'candles'
 
   try {
-    // 1. Crypto : Kraken en direct (gratuit, sans clé, fonctionne toujours sur Cloudflare)
     if (CRYPTO.has(symbol)) {
       return await krakenResponse(symbol, interval, outputsize, type)
     }
-
-    // 2. Or & Forex : Finnhub en priorité si la clé est présente
-    if (context.env.FINNHUB_API_KEY) {
-      try {
-        return await finnhubResponse(context.env.FINNHUB_API_KEY, symbol, interval, outputsize, type)
-      } catch (_) {
-        // Bascule sur Twelve Data si Finnhub limite l'endpoint
-      }
-    }
-
-    // 3. Secours Or & Forex : Twelve Data
     return await twelveDataResponse(context, symbol, interval, outputsize, type)
   } catch (err) {
     return json({ error: err.message || 'Upstream request failed' }, 502)
@@ -53,11 +40,11 @@ async function krakenResponse(symbol, interval, outputsize, type) {
   const pair = symbol === 'BTCUSDT' ? 'XBTUSDT' : symbol
   const KRAKEN_INT = { '5m': 5, '15m': 15, '1h': 60, '4h': 240 }
   const kInt = KRAKEN_INT[interval] || 15
-
   const headers = { 'User-Agent': 'ZonexAI/1.0' }
 
   if (type === 'price') {
-    const res = await fetch(`${KRAKEN_BASE}/Ticker?pair=${pair}`, { headers })
+    const endpoint = `https://${KRAKEN_HOST}/0/public/Ticker?pair=${pair}`
+    const res = await fetch(endpoint, { headers })
     if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
     const data = await res.json()
     if (data.error?.length) throw new Error(data.error.join(', '))
@@ -67,7 +54,8 @@ async function krakenResponse(symbol, interval, outputsize, type) {
     return json({ source: 'kraken', price })
   }
 
-  const res = await fetch(`${KRAKEN_BASE}/OHLC?pair=${pair}&interval=${kInt}`, { headers })
+  const endpoint = `https://${KRAKEN_HOST}/0/public/OHLC?pair=${pair}&interval=${kInt}`
+  const res = await fetch(endpoint, { headers })
   if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
   const data = await res.json()
   if (data.error?.length) throw new Error(data.error.join(', '))
@@ -86,64 +74,17 @@ async function krakenResponse(symbol, interval, outputsize, type) {
   return json({ source: 'kraken', candles })
 }
 
-async function finnhubResponse(apiKey, symbol, interval, outputsize, type) {
-  const FH_SYMBOL = {
-    XAUUSD: 'OANDA:XAU_USD',
-    EURUSD: 'OANDA:EUR_USD',
-  }
-  const FH_RES = { '5m': '5', '15m': '15', '1h': '60', '4h': '240' }
-  const SEC_PER_BAR = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400 }
-
-  const fhSymbol = FH_SYMBOL[symbol] || symbol
-
-  if (type === 'price') {
-    const res = await fetch(
-      `${FINNHUB_BASE}/quote?symbol=${encodeURIComponent(fhSymbol)}&token=${encodeURIComponent(apiKey)}`,
-    )
-    if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`)
-    const data = await res.json()
-    if (!data.c || Number(data.c) <= 0) throw new Error('Finnhub quote empty')
-    return json({ source: 'finnhub', price: Number(data.c) })
-  }
-
-  const resolution = FH_RES[interval] || '15'
-  const stepSec = SEC_PER_BAR[interval] || 900
-  const to = Math.floor(Date.now() / 1000)
-  const from = to - outputsize * stepSec
-
-  const res = await fetch(
-    `${FINNHUB_BASE}/forex/candle?symbol=${encodeURIComponent(fhSymbol)}&resolution=${resolution}&from=${from}&to=${to}&token=${encodeURIComponent(apiKey)}`,
-  )
-  if (!res.ok) throw new Error(`Finnhub HTTP ${res.status}`)
-  const data = await res.json()
-
-  if (data.s !== 'ok' || !Array.isArray(data.t) || data.t.length === 0) {
-    throw new Error('Finnhub candles unavailable')
-  }
-
-  const candles = data.t.map((time, i) => ({
-    time: Number(time),
-    open: Number(data.o[i]),
-    high: Number(data.h[i]),
-    low: Number(data.l[i]),
-    close: Number(data.c[i]),
-    volume: Number(data.v?.[i]) || 0,
-  }))
-
-  return json({ source: 'finnhub', candles })
-}
-
 async function twelveDataResponse(context, symbol, interval, outputsize, type) {
   const apiKey = context.env.TWELVEDATA_API_KEY
   if (!apiKey) {
-    return json({ error: 'No API key configured on the server', source: 'demo' }, 503)
+    return json({ error: 'TWELVEDATA_API_KEY not configured on the server', source: 'demo' }, 503)
   }
   const tdSymbol = symbol.replace(/([A-Z]{3})([A-Z]{3})$/, '$1/$2')
   const TD_INTERVAL = { '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h' }
   const tdInterval = TD_INTERVAL[interval] || interval
 
   const cacheKey = `td:${type}:${tdSymbol}:${tdInterval}:${outputsize}`
-  const TTL_SECONDS = 30
+  const TTL_SECONDS = 60
   const memo = globalThis.__tdCache || (globalThis.__tdCache = new Map())
 
   const readCache = async () => {
@@ -165,7 +106,8 @@ async function twelveDataResponse(context, symbol, interval, outputsize, type) {
   if (cachedPayload) return json(cachedPayload)
 
   if (type === 'price') {
-    const res = await fetch(`${TD_BASE}/quote?symbol=${encodeURIComponent(tdSymbol)}&apikey=${encodeURIComponent(apiKey)}`)
+    const endpoint = `https://${TD_HOST}/quote?symbol=${encodeURIComponent(tdSymbol)}&apikey=${encodeURIComponent(apiKey)}`
+    const res = await fetch(endpoint)
     const data = await res.json()
     if (data.status === 'error') throw new Error(data.message || 'Twelve Data error')
     const payload = { source: 'twelvedata', price: Number(data.close) }
@@ -173,10 +115,10 @@ async function twelveDataResponse(context, symbol, interval, outputsize, type) {
     return json(payload)
   }
 
-  const res = await fetch(
-    `${TD_BASE}/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${tdInterval}` +
-      `&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`,
-  )
+  const endpoint =
+    `https://${TD_HOST}/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${tdInterval}` +
+    `&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`
+  const res = await fetch(endpoint)
   const data = await res.json()
   if (data.status === 'error') throw new Error(data.message || 'Twelve Data error')
   const candles = (data.values || [])
