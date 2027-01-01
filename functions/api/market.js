@@ -87,7 +87,7 @@ async function twelveDataResponse(context, symbol, interval, outputsize, type) {
   const tdInterval = TD_INTERVAL[interval]
 
   const cacheKey = `td:${type}:${tdSymbol}:${tdInterval}:${outputsize}`
-  const TTL_SECONDS = 60
+  const TTL_SECONDS = 600 // 10 min : economise le quota Twelve Data
   const memo = globalThis.__tdCache || (globalThis.__tdCache = new Map())
 
   const readCache = async () => {
