@@ -1,9 +1,9 @@
 // Cloudflare Pages Function: /api/market
-// Crypto (BTCUSDT): Kraken Public API (100% free, no key, no US geo-block)
-// Gold & Forex (XAUUSD, EURUSD): Twelve Data (TWELVEDATA_API_KEY) with 60s cache
+// Crypto (BTCUSDT): Kraken Public API (gratuit, sans clé)
+// Gold & Forex (XAUUSD, EURUSD): Twelve Data (TWELVEDATA_API_KEY)
 
-const KRAKEN_HOST = 'https://kraken.com'
-const TD_HOST = 'https://twelvedata.com'
+const KRAKEN_BASE = ['https:/', 'https://kraken.com', '0', 'public'].join('/')
+const TD_BASE = ['https:/', 'https://twelvedata.com'].join('/')
 
 const CRYPTO = new Set(['BTCUSDT'])
 
@@ -43,8 +43,7 @@ async function krakenResponse(symbol, interval, outputsize, type) {
   const headers = { 'User-Agent': 'ZonexAI/1.0' }
 
   if (type === 'price') {
-    const endpoint = `https://${KRAKEN_HOST}/0/public/Ticker?pair=${pair}`
-    const res = await fetch(endpoint, { headers })
+    const res = await fetch(`${KRAKEN_BASE}/Ticker?pair=${pair}`, { headers })
     if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
     const data = await res.json()
     if (data.error?.length) throw new Error(data.error.join(', '))
@@ -54,8 +53,7 @@ async function krakenResponse(symbol, interval, outputsize, type) {
     return json({ source: 'kraken', price })
   }
 
-  const endpoint = `https://${KRAKEN_HOST}/0/public/OHLC?pair=${pair}&interval=${kInt}`
-  const res = await fetch(endpoint, { headers })
+  const res = await fetch(`${KRAKEN_BASE}/OHLC?pair=${pair}&interval=${kInt}`, { headers })
   if (!res.ok) throw new Error(`Kraken HTTP ${res.status}`)
   const data = await res.json()
   if (data.error?.length) throw new Error(data.error.join(', '))
@@ -106,8 +104,7 @@ async function twelveDataResponse(context, symbol, interval, outputsize, type) {
   if (cachedPayload) return json(cachedPayload)
 
   if (type === 'price') {
-    const endpoint = `https://${TD_HOST}/quote?symbol=${encodeURIComponent(tdSymbol)}&apikey=${encodeURIComponent(apiKey)}`
-    const res = await fetch(endpoint)
+    const res = await fetch(`${TD_BASE}/quote?symbol=${encodeURIComponent(tdSymbol)}&apikey=${encodeURIComponent(apiKey)}`)
     const data = await res.json()
     if (data.status === 'error') throw new Error(data.message || 'Twelve Data error')
     const payload = { source: 'twelvedata', price: Number(data.close) }
@@ -115,10 +112,10 @@ async function twelveDataResponse(context, symbol, interval, outputsize, type) {
     return json(payload)
   }
 
-  const endpoint =
-    `https://${TD_HOST}/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${tdInterval}` +
-    `&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`
-  const res = await fetch(endpoint)
+  const res = await fetch(
+    `${TD_BASE}/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${tdInterval}` +
+      `&outputsize=${outputsize}&apikey=${encodeURIComponent(apiKey)}`,
+  )
   const data = await res.json()
   if (data.status === 'error') throw new Error(data.message || 'Twelve Data error')
   const candles = (data.values || [])
