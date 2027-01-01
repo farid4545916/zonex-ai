@@ -1,8 +1,6 @@
 // Market data engine.
 // All provider calls go through the Cloudflare Pages Function at /api/market,
-// so Twelve Data and Binance credentials live server-side only.
-// The synthetic generator remains as a last-resort fallback when the proxy is
-// unreachable (offline dev, upstream outage) — flagged as 'demo' for the UI badge.
+// with a direct browser fallback for public crypto data before falling back to 'demo'.
 
 export const PAIRS = {
   XAUUSD: { base: 3575.0, vol: 0.0012, tick: 0.01, decimals: 2, label: 'Gold / USD', tdSymbol: 'XAU/USD' },
@@ -18,11 +16,8 @@ export const TIMEFRAMES = {
 }
 
 const MARKET_ENDPOINT = '/api/market'
+const CRYPTO_SYMBOLS = new Set(['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
 
-/**
- * Which provider served the last successful response for this symbol.
- * Updated by fetchCandles/fetchLastPrice; defaults to 'proxy' until proven demo.
- */
 const sourceCache = {}
 
 export function dataSourceFor(symbol) {
@@ -56,7 +51,6 @@ function seedFor(symbol, tf) {
   return h >>> 0
 }
 
-/** Generate `count` synthetic candles ending at "now" (used only in demo mode). */
 export function generateCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
   const meta = PAIRS[symbol] ?? PAIRS.XAUUSD
   const stepSec = TIMEFRAMES[tf] ?? TIMEFRAMES['15m']
@@ -124,7 +118,7 @@ export function formatPrice(symbol, value) {
   return Number(value).toFixed(meta.decimals)
 }
 
-// ── Proxy-backed live providers ──────────────────────────────────────────────
+// ── Live providers (Proxy + Direct Crypto Fallback) ──────────────────────────
 
 async function requestMarket(params) {
   const qs = new URLSearchParams(params).toString()
@@ -136,38 +130,72 @@ async function requestMarket(params) {
   return json
 }
 
-/**
- * Fetch candles from the /api/market proxy, else fall back to the synthetic
- * generator. Never throws — the chart always gets usable data.
- * Resolves to `{ candles, source }`.
- */
+async function fetchDirectBinanceCandles(symbol, interval, limit) {
+  const res = await fetch(
+    `https://binance.com{symbol}&interval=${interval}&limit=${limit}`
+  )
+  if (!res.ok) throw new Error(`Direct Binance HTTP ${res.status}`)
+  const raw = await res.json()
+  return raw.map((k) => ({
+    time: Math.floor(k[0] / 1000),
+    open: Number(k[1]),
+    high: Number(k[2]),
+    low: Number(k[3]),
+    close: Number(k[4]),
+    volume: Number(k[5]),
+  }))
+}
+
+async function fetchDirectBinancePrice(symbol) {
+  const res = await fetch(`https://binance.com{symbol}`)
+  if (!res.ok) throw new Error(`Direct Binance Price HTTP ${res.status}`)
+  const data = await res.json()
+  return Number(data.price)
+}
+
 export async function fetchCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
   try {
     const json = await requestMarket({ symbol, interval: tf, outputsize: String(count), type: 'candles' })
-    const src = json.source === 'binance' ? 'binance' : 'twelvedata'
+    const src = json.source || 'twelvedata'
     rememberSource(symbol, src)
     return { candles: json.candles, source: src }
   } catch (err) {
+    if (CRYPTO_SYMBOLS.has(symbol)) {
+      try {
+        const candles = await fetchDirectBinanceCandles(symbol, tf, count)
+        rememberSource(symbol, 'binance')
+        return { candles, source: 'binance' }
+      } catch (directErr) {
+        console.warn('[marketApi] direct binance failed:', directErr.message)
+      }
+    }
     console.warn('[marketApi] proxy fetch failed, using synthetic data:', err.message)
     rememberSource(symbol, 'demo')
     return { candles: generateCandles(symbol, tf, count), source: 'demo' }
   }
 }
 
-/** Latest traded price — used by the 5s poller. */
 export async function fetchLastPrice(symbol = 'BTCUSDT') {
   const decimals = PAIRS[symbol]?.decimals ?? 2
   try {
     const json = await requestMarket({ symbol, type: 'price' })
-    rememberSource(symbol, json.source === 'binance' ? 'binance' : 'twelvedata')
+    rememberSource(symbol, json.source || 'twelvedata')
     return round(json.price, decimals)
   } catch (err) {
+    if (CRYPTO_SYMBOLS.has(symbol)) {
+      try {
+        const price = await fetchDirectBinancePrice(symbol)
+        rememberSource(symbol, 'binance')
+        return round(price, decimals)
+      } catch (_) {
+        /* fall through */
+      }
+    }
     console.warn('[marketApi] price poll failed:', err.message)
   }
   return null
 }
 
-/** Re-fetch just the most recent candle so the forming bar tracks live price. */
 export async function refreshLatestCandle(symbol, tf) {
   const { candles } = await fetchCandles(symbol, tf, 2)
   return candles[candles.length - 1] ?? null
