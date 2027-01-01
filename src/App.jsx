@@ -5,6 +5,7 @@ import { resetChartDrawings } from './components/chartBridge'
 import AiSidebar from './components/AiSidebar'
 import MonetizationModal from './components/MonetizationModal'
 import RiskDisclaimerModal from './components/RiskDisclaimerModal'
+import LandingSections from './components/LandingSections'
 import { fetchCandles } from './services/marketApi'
 import { analyzeMarket, CREDIT_COST } from './services/aiAnalyzer'
 import { loadLang, saveLang, t, STEP_KEYS } from './i18n/translations'
@@ -16,7 +17,7 @@ function loadCredits() {
     const n = Number(raw)
     if (Number.isFinite(n) && n >= 0) return n
   } catch {
-    /* SSR / privacy mode */
+    /* ignore */
   }
   return START_CREDITS
 }
@@ -90,6 +91,15 @@ export default function App() {
     setSteps([])
   }
 
+  function reopenDisclaimer() {
+    try {
+      localStorage.removeItem('zonex_risk_accepted_v2')
+    } catch {
+      /* ignore */
+    }
+    window.location.reload()
+  }
+
   async function runAnalysis(prompt) {
     if (loading) return
     if (credits < CREDIT_COST) {
@@ -133,46 +143,54 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-ink text-gray-100">
-      <Navbar
-        symbol={symbol}
-        timeframe={timeframe}
-        price={price}
-        prevClose={prevClose}
-        dataSource={dataSource}
+    <div className="min-h-screen flex flex-col bg-ink text-gray-100">
+      <div className="flex h-screen flex-col">
+        <Navbar
+          symbol={symbol}
+          timeframe={timeframe}
+          price={price}
+          prevClose={prevClose}
+          dataSource={dataSource}
+          lang={lang}
+          onSymbol={changeSymbol}
+          onTimeframe={changeTimeframe}
+          onReset={handleReset}
+          onLang={changeLang}
+          tr={tr}
+        />
+
+        <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <section className="flex min-h-[50vh] flex-1 flex-col lg:min-h-0 lg:w-[70%] lg:flex-none">
+            <ChartContainer
+              containerRef={chartElRef}
+              symbol={symbol}
+              timeframe={timeframe}
+              analysis={analysis}
+              onTick={handleTick}
+            />
+          </section>
+
+          <section className="min-h-0 flex-1 lg:h-auto lg:w-[30%] lg:flex-none">
+            <AiSidebar
+              symbol={symbol}
+              loading={loading}
+              messages={messages}
+              steps={steps}
+              analysis={analysis}
+              credits={credits}
+              onSend={runAnalysis}
+              onRecharge={() => setShowMonetize(true)}
+              tr={tr}
+            />
+          </section>
+        </main>
+      </div>
+
+      <LandingSections
         lang={lang}
-        onSymbol={changeSymbol}
-        onTimeframe={changeTimeframe}
-        onReset={handleReset}
-        onLang={changeLang}
-        tr={tr}
+        onOpenRecharge={() => setShowMonetize(true)}
+        onOpenDisclaimer={reopenDisclaimer}
       />
-
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="flex min-h-[50vh] flex-1 flex-col lg:min-h-0 lg:w-[70%] lg:flex-none">
-          <ChartContainer
-            containerRef={chartElRef}
-            symbol={symbol}
-            timeframe={timeframe}
-            analysis={analysis}
-            onTick={handleTick}
-          />
-        </section>
-
-        <section className="min-h-0 flex-1 lg:h-auto lg:w-[30%] lg:flex-none">
-          <AiSidebar
-            symbol={symbol}
-            loading={loading}
-            messages={messages}
-            steps={steps}
-            analysis={analysis}
-            credits={credits}
-            onSend={runAnalysis}
-            onRecharge={() => setShowMonetize(true)}
-            tr={tr}
-          />
-        </section>
-      </main>
 
       <MonetizationModal
         open={showMonetize}
