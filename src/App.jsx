@@ -29,7 +29,7 @@ export default function App() {
   const [timeframe, setTimeframe] = useState('15m')
   const [price, setPrice] = useState(null)
   const [prevClose, setPrevClose] = useState(null)
-  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'twelvedata' | 'demo'
+  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'bybit' | 'twelvedata' | 'demo'
 
   const [credits, setCredits] = useState(loadCredits)
   const [messages, setMessages] = useState([])
@@ -76,6 +76,7 @@ export default function App() {
     setSteps([])
     resetChartDrawings(chartElRef.current)
   }
+
   function changeTimeframe(next) {
     if (next === timeframe) return
     setTimeframe(next)
@@ -83,6 +84,7 @@ export default function App() {
     setSteps([])
     resetChartDrawings(chartElRef.current)
   }
+
   function handleReset() {
     resetChartDrawings(chartElRef.current)
     setAnalysis(null)
@@ -181,6 +183,7 @@ export default function App() {
         open={showMonetize}
         onClose={() => setShowMonetize(false)}
         credits={credits}
+        lang={lang}
         tr={tr}
         onAddCredits={addCredits}
       />
