@@ -1,15 +1,17 @@
 import React, { useState } from "react";
-import { X, Wallet, Copy, Check, Sparkles, ShieldCheck } from "lucide-react";
+import { X, Wallet, Copy, Check, Sparkles, ShieldCheck, Loader2 } from "lucide-react";
 import { USDT_WALLET_ADDRESS, CRYPTO_PACKS } from "../config/monetization";
 
-export default function MonetizationModal({ isOpen, onClose, onAddCredits, lang = "fr" }) {
-  const [selectedPack, setSelectedPack] = useState(CRYPTO_PACKS[1]);
+export default function MonetizationModal({ open, isOpen, onClose, onAddCredits, lang = "fr" }) {
+  const [selectedPack, setSelectedPack] = useState(CRYPTO_PACKS[1] || CRYPTO_PACKS[0]);
   const [copied, setCopied] = useState(false);
   const [txHash, setTxHash] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [successCredits, setSuccessCredits] = useState(null);
 
-  if (!isOpen) return null;
+  const visible = Boolean(open ?? isOpen);
+  if (!visible) return null;
 
   const isFr = lang === "fr";
 
@@ -19,9 +21,11 @@ export default function MonetizationModal({ isOpen, onClose, onAddCredits, lang 
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleConfirmPayment = (e) => {
+  const handleConfirmPayment = async (e) => {
     e.preventDefault();
-    if (!txHash.trim() || txHash.trim().length < 16) {
+    const cleanTx = txHash.trim();
+
+    if (!cleanTx || cleanTx.length < 16) {
       setError(
         isFr
           ? "Veuillez entrer un hash de transaction (TxID) valide."
@@ -29,14 +33,48 @@ export default function MonetizationModal({ isOpen, onClose, onAddCredits, lang 
       );
       return;
     }
+
     setError("");
-    setSuccess(true);
-    onAddCredits(selectedPack.credits);
-    setTimeout(() => {
-      setSuccess(false);
-      setTxHash("");
-      onClose();
-    }, 1500);
+    setVerifying(true);
+
+    try {
+      const res = await fetch("/api/verify-usdt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ txid: cleanTx }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        setError(
+          data.error ||
+            (isFr
+              ? "Transaction introuvable ou non confirmée sur le réseau TRC20."
+              : "Transaction not found or unconfirmed on TRC20 network.")
+        );
+        setVerifying(false);
+        return;
+      }
+
+      const unlocked = data.creditsAdded || selectedPack.credits;
+      setSuccessCredits(unlocked);
+      onAddCredits(unlocked);
+
+      setTimeout(() => {
+        setSuccessCredits(null);
+        setTxHash("");
+        setVerifying(false);
+        onClose();
+      }, 1800);
+    } catch (err) {
+      setError(
+        isFr
+          ? "Erreur réseau lors de la vérification blockchain."
+          : "Network error while verifying transaction."
+      );
+      setVerifying(false);
+    }
   };
 
   return (
@@ -133,7 +171,8 @@ export default function MonetizationModal({ isOpen, onClose, onAddCredits, lang 
               value={txHash}
               onChange={(e) => setTxHash(e.target.value)}
               placeholder="TxID TRC20..."
-              className="w-full rounded-xl border border-white/10 bg-[#0d0e12] px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none"
+              disabled={verifying}
+              className="w-full rounded-xl border border-white/10 bg-[#0d0e12] px-3.5 py-2.5 text-sm text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none disabled:opacity-50"
             />
           </div>
 
@@ -141,16 +180,29 @@ export default function MonetizationModal({ isOpen, onClose, onAddCredits, lang 
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 text-sm font-bold text-black transition hover:brightness-110"
+            disabled={verifying || successCredits !== null}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 text-sm font-bold text-black transition hover:brightness-110 disabled:opacity-60"
           >
-            <ShieldCheck className="h-4 w-4" />
-            {success
-              ? isFr
-                ? `+${selectedPack.credits} crédits ajoutés !`
-                : `+${selectedPack.credits} credits added!`
-              : isFr
-              ? `Valider et recevoir +${selectedPack.credits} crédits`
-              : `Confirm & unlock +${selectedPack.credits} credits`}
+            {verifying ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {isFr ? "Vérification sur la blockchain..." : "Verifying on blockchain..."}
+              </>
+            ) : successCredits !== null ? (
+              <>
+                <ShieldCheck className="h-4 w-4" />
+                {isFr
+                  ? `+${successCredits} crédits ajoutés !`
+                  : `+${successCredits} credits added!`}
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-4 w-4" />
+                {isFr
+                  ? `Valider et recevoir +${selectedPack.credits} crédits`
+                  : `Confirm & unlock +${selectedPack.credits} credits`}
+              </>
+            )}
           </button>
         </form>
       </div>
