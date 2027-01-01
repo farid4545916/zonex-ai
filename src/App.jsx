@@ -152,20 +152,40 @@ export default function App() {
         tr={tr}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Left / top: chart */}
-        <section className="flex min-h-[50vh] flex-1 flex-col lg:min-h-0 lg:w-[70%] lg:flex-none">
-          <ChartContainer
-            containerRef={chartElRef}
-            symbol={symbol}
-            timeframe={timeframe}
-            analysis={analysis}
-            onTick={handleTick}
-          />
+      <main className="flex min-h-0 flex-1 flex-col gap-4 bg-[#090e18] p-3 sm:p-4 xl:flex-row xl:gap-5 xl:p-5">
+        {/* Market workspace */}
+        <section className="flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.7)]" />
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300/80">{lang === 'fr' ? 'Espace de marché' : 'Market workspace'}</span>
+              </div>
+              <h1 className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl">{symbol} <span className="ml-1 text-sm font-medium text-slate-500">/ {timeframe}</span></h1>
+            </div>
+            <div className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-[#0b1220] px-3 py-2 text-xs text-slate-400">
+              <span className="text-slate-500">{lang === 'fr' ? 'Moteur' : 'Engine'}</span>
+              <span className="font-semibold text-slate-200">Zonex Intelligence</span>
+              <span className="ml-1 rounded-md bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">AI</span>
+            </div>
+          </div>
+          <div className="relative min-h-0 flex-1 p-1 sm:p-2">
+            <ChartContainer
+              containerRef={chartElRef}
+              symbol={symbol}
+              timeframe={timeframe}
+              analysis={analysis}
+              onTick={handleTick}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-500 sm:px-5">
+            <span>{lang === 'fr' ? 'Analyse technique assistée par IA' : 'AI-assisted technical analysis'}</span>
+            <span className="font-medium tracking-wide text-slate-400">ZONEX AI TERMINAL</span>
+          </div>
         </section>
 
-        {/* Right / bottom: AI co-pilot */}
-        <section className="min-h-0 flex-1 lg:h-auto lg:w-[30%] lg:flex-none">
+        {/* AI co-pilot */}
+        <section className="min-h-[480px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0 xl:w-[370px] xl:flex-none">
           <AiSidebar
             symbol={symbol}
             loading={loading}
