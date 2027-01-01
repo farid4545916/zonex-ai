@@ -1,33 +1,18 @@
 import React from "react";
-import {
-  Sparkles,
-  TrendingUp,
-  ShieldCheck,
-  Zap,
-  Layers,
-  Coins,
-  ArrowUp,
-  AlertTriangle,
-} from "lucide-react";
+import { Sparkles, TrendingUp, ShieldCheck, Zap, Layers, Coins, ArrowUp, AlertTriangle } from "lucide-react";
 import { CRYPTO_PACKS } from "../config/monetization";
 import { BRAND_NAME } from "../config/brand";
 
 export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDisclaimer }) {
   const isFr = lang === "fr";
-
-  const scrollToTerminal = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   return (
     <div className="border-t border-edge bg-ink text-gray-100">
-      {/* 1. Bandeau de présentation (Hero) */}
       <section className="mx-auto max-w-6xl px-4 py-14 text-center">
         <div className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3.5 py-1 text-xs font-semibold text-gold">
           <Sparkles size={14} />
-          {isFr
-            ? "Co-Pilote d'Analyse Technique IA • Or, Forex & Crypto"
-            : "AI Technical Analysis Co-Pilot • Gold, Forex & Crypto"}
+          {isFr ? "Co-Pilote d'Analyse Technique IA • Or, Forex & Crypto" : "AI Technical Analysis Co-Pilot • Gold, Forex & Crypto"}
         </div>
 
         <h1 className="mx-auto max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -45,7 +30,7 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
-            onClick={scrollToTerminal}
+            onClick={scrollToTop}
             className="flex items-center gap-2 rounded-xl bg-gold px-5 py-3 text-sm font-bold text-ink transition hover:brightness-110"
           >
             <ArrowUp size={16} />
@@ -63,19 +48,11 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
         </div>
       </section>
 
-      {/* 2. Les 3 piliers / Comment ça marche */}
       <section className="border-y border-edge bg-panel/60 py-14">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="mb-10 text-center">
-            <h2 className="text-xl font-bold text-white sm:text-2xl">
-              {isFr ? "Comment fonctionne Zonex AI ?" : "How Zonex AI Works"}
-            </h2>
-            <p className="mt-1 text-xs text-muted sm:text-sm">
-              {isFr
-                ? "Un workflow conçu pour la clarté et la rapidité d'exécution"
-                : "A workflow built for clarity and fast execution"}
-            </p>
-          </div>
+          <h2 className="mb-8 text-center text-xl font-bold text-white sm:text-2xl">
+            {isFr ? "Comment fonctionne Zonex AI ?" : "How Zonex AI Works"}
+          </h2>
 
           <div className="grid gap-6 md:grid-cols-3">
             <div className="rounded-2xl border border-edge bg-panel p-6">
@@ -87,8 +64,8 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 {isFr
-                  ? "Suivez les cotations en temps réel sur l'Or (XAUUSD), l'Euro (EURUSD) et le Bitcoin (BTCUSDT) sur plusieurs unités de temps (5m, 15m, 1h, 4h)."
-                  : "Track live quotes on Gold (XAUUSD), Euro (EURUSD), and Bitcoin (BTCUSDT) across multiple timeframes (5m, 15m, 1h, 4h)."}
+                  ? "Suivez les cotations en temps réel sur l'Or (XAUUSD), l'Euro (EURUSD) et le Bitcoin (BTCUSDT) sur plusieurs unités de temps."
+                  : "Track live quotes on Gold (XAUUSD), Euro (EURUSD), and Bitcoin (BTCUSDT) across multiple timeframes."}
               </p>
             </div>
 
@@ -101,8 +78,8 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 {isFr
-                  ? "L'IA repère les déséquilibres, les zones de demande/offre clés et trace directement les rectangles et niveaux sur votre graphique."
-                  : "The AI spots imbalances and key supply/demand zones, drawing rectangles and price levels directly onto your chart."}
+                  ? "L'IA repère les zones de demande/offre clés et trace directement les rectangles et niveaux sur votre graphique."
+                  : "The AI spots key supply/demand zones and draws rectangles and price levels directly onto your chart."}
               </p>
             </div>
 
@@ -115,24 +92,21 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
               </h3>
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 {isFr
-                  ? "Obtenez un biais clair (haussier ou baissier), un point d'entrée, un Stop-Loss, un Take-Profit et le ratio Risque/Récompense calculé."
-                  : "Get a clear directional bias, entry level, Stop-Loss, Take-Profit, and calculated Risk/Reward ratio."}
+                  ? "Obtenez un biais clair, un point d'entrée, un Stop-Loss, un Take-Profit et le ratio Risque/Récompense."
+                  : "Get a clear directional bias, entry level, Stop-Loss, Take-Profit, and Risk/Reward ratio."}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Grille des Packs de Crédits (Sans abonnement) */}
       <section className="mx-auto max-w-5xl px-4 py-14">
         <div className="mb-10 text-center">
           <h2 className="text-xl font-bold text-white sm:text-2xl">
             {isFr ? "Tarifs simples à la carte (USDT TRC20)" : "Simple Pay-As-You-Go Pricing (USDT TRC20)"}
           </h2>
           <p className="mt-1 text-xs text-muted sm:text-sm">
-            {isFr
-              ? "Aucun abonnement mensuel. Payez uniquement les crédits que vous utilisez."
-              : "No monthly subscription. Pay only for the analysis credits you use."}
+            {isFr ? "Aucun abonnement mensuel. Payez uniquement les crédits que vous utilisez." : "No monthly subscription. Pay only for the credits you use."}
           </p>
         </div>
 
@@ -141,9 +115,7 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
             <div
               key={pack.id}
               className={`relative flex flex-col justify-between rounded-2xl border p-6 ${
-                pack.popular
-                  ? "border-gold bg-panelAlt shadow-lg shadow-gold/5"
-                  : "border-edge bg-panel"
+                pack.popular ? "border-gold bg-panelAlt shadow-lg shadow-gold/5" : "border-edge bg-panel"
               }`}
             >
               {pack.popular && (
@@ -153,9 +125,7 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
               )}
 
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  {pack.id}
-                </div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted">{pack.id}</div>
                 <div className="mt-2 flex items-baseline gap-1">
                   <span className="text-3xl font-extrabold text-white">${pack.priceUsdt}</span>
                   <span className="text-xs font-medium text-emerald-400">USDT</span>
@@ -179,9 +149,7 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
                 type="button"
                 onClick={onOpenRecharge}
                 className={`mt-6 w-full rounded-xl py-2.5 text-xs font-bold transition ${
-                  pack.popular
-                    ? "bg-gold text-ink hover:brightness-110"
-                    : "border border-edge bg-ink text-gray-200 hover:border-gold/50 hover:text-gold"
+                  pack.popular ? "bg-gold text-ink hover:brightness-110" : "border border-edge bg-ink text-gray-200 hover:border-gold/50 hover:text-gold"
                 }`}
               >
                 {isFr ? "Choisir ce pack" : "Select Pack"}
@@ -191,7 +159,6 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
         </div>
       </section>
 
-      {/* 4. Pied de page légal & Rappel des risques */}
       <footer className="border-t border-edge bg-panel px-4 py-8 text-xs text-muted">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-2">
@@ -200,9 +167,22 @@ export default function LandingSections({ lang = "fr", onOpenRecharge, onOpenDis
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={onOpenDisclaimer}
-              className="flex items-center gap-1.5 text-amber-400 hover:underline"
-            >
+            <button type="button" onClick={onOpenDisclaimer} className="flex items-center gap-1.5 text-amber-400 hover:underline">
               <AlertTriangle size={13} />
+              {isFr ? "Avertissement Risques & 18+" : "Risk & 18+ Disclaimer"}
+            </button>
+            <button type="button" onClick={scrollToTop} className="hover:text-gray-200">
+              {isFr ? "Haut de page ↑" : "Back to top ↑"}
+            </button>
+          </div>
+        </div>
+
+        <p className="mx-auto mt-4 max-w-6xl text-center text-[11px] leading-relaxed text-muted/70 sm:text-left">
+          {isFr
+            ? "Avertissement : Le trading sur le Forex, l'Or et les cryptomonnaies comporte un risque élevé de perte en capital et peut engendrer une dépendance similaire aux jeux d'argent. Zonex AI est un outil éducatif d'aide à l'analyse technique et ne fournit aucun conseil financier."
+            : "Disclaimer: Trading Forex, Gold, and cryptocurrencies carries a high risk of capital loss and may cause addiction similar to gambling. Zonex AI is an educational technical analysis tool and does not provide financial advice."}
+        </p>
+      </footer>
+    </div>
+  );
+}
