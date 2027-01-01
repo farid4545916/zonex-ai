@@ -1,11 +1,11 @@
 // Cloudflare Pages Function: /api/market
-// Crypto (BTCUSDT): Kraken Public API (gratuit, sans clé)
-// Gold & Forex (XAUUSD, EURUSD): Twelve Data (TWELVEDATA_API_KEY)
+// BTC, or (PAXG) et EUR/USD : Kraken Public API (sans clé)
+// Twelve Data : inutilisé dans cette version
 
 const KRAKEN_BASE = 'https://api.kraken.com/0/public'
 const TD_BASE = 'https://api.twelvedata.com'
 
-const CRYPTO = new Set(['BTCUSDT'])
+const KRAKEN_PAIRS = { BTCUSDT: 'XBTUSDT', XAUUSD: 'PAXGUSD', EURUSD: 'EURUSD' } // or = jeton PAXG
 const SYMBOLS = new Set(['BTCUSDT', 'XAUUSD', 'EURUSD'])
 const KRAKEN_INTERVAL = { '5m': 5, '15m': 15, '1h': 60, '4h': 240 }
 const TD_INTERVAL = { '5m': '5min', '15m': '15min', '1h': '1h', '4h': '4h' }
@@ -34,7 +34,7 @@ export async function onRequestGet(context) {
   if (!Object.hasOwn(TD_INTERVAL, interval)) return json({ error: `Unsupported interval: ${interval}` }, 400)
 
   try {
-    if (CRYPTO.has(symbol)) {
+    if (Object.hasOwn(KRAKEN_PAIRS, symbol)) {
       return await krakenResponse(symbol, interval, outputsize, type)
     }
     return await twelveDataResponse(context, symbol, interval, outputsize, type)
@@ -44,7 +44,7 @@ export async function onRequestGet(context) {
 }
 
 async function krakenResponse(symbol, interval, outputsize, type) {
-  const pair = symbol === 'BTCUSDT' ? 'XBTUSDT' : symbol
+  const pair = KRAKEN_PAIRS[symbol]
   const headers = { 'User-Agent': 'ZonexAI/1.0' }
 
   if (type === 'price') {
