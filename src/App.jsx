@@ -30,7 +30,7 @@ export default function App() {
   const [timeframe, setTimeframe] = useState('15m')
   const [price, setPrice] = useState(null)
   const [prevClose, setPrevClose] = useState(null)
-  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'bybit' | 'twelvedata' | 'finnhub' | 'demo'
+  const [dataSource, setDataSource] = useState('demo')
 
   const [credits, setCredits] = useState(loadCredits)
   const [messages, setMessages] = useState([])
@@ -41,7 +41,6 @@ export default function App() {
   const chartElRef = useRef(null)
   const candlesRef = useRef([])
 
-  // Persist every balance change so credits survive reloads.
   useEffect(() => {
     try {
       localStorage.setItem(CREDITS_STORAGE_KEY, String(credits))
@@ -60,7 +59,6 @@ export default function App() {
     document.documentElement.lang = next
   }
 
-  // Called by the chart once data loads: seed price ticker + cache candles for analysis.
   const handleTick = useCallback(async (close, candles, source) => {
     setPrice(close)
     setDataSource(source)
@@ -108,12 +106,10 @@ export default function App() {
     setLoading(true)
     setAnalysis(null)
 
-    // Start the (possibly LLM-backed) computation immediately…
     const pending = analyzeMarket(candlesRef.current, symbol, prompt, lang)
-
-    // …while revealing the checklist progressively (labels in active language).
     const fresh = STEP_KEYS.map((key) => ({ label: tr[key], done: false }))
     setSteps(fresh)
+
     for (let i = 0; i < fresh.length; i++) {
       await new Promise((r) => setTimeout(r, 550))
       setSteps((prev) => prev.map((s, j) => (j <= i ? { ...s, done: true } : s)))
@@ -153,7 +149,6 @@ export default function App() {
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-4 bg-[#090e18] p-3 sm:p-4 xl:flex-row xl:gap-5 xl:p-5">
-        {/* Market workspace */}
         <section className="flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
             <div>
@@ -184,7 +179,6 @@ export default function App() {
           </div>
         </section>
 
-        {/* AI co-pilot */}
         <section className="min-h-[480px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0 xl:w-[370px] xl:flex-none">
           <AiSidebar
             symbol={symbol}
