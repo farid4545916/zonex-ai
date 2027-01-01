@@ -6,15 +6,11 @@ import { LANGS } from '../i18n/translations'
 const SYMBOLS = Object.keys(PAIRS)
 const TIMEFRAMES = ['5m', '15m', '1h', '4h']
 
-// Geometric gold/emerald "Z" formed by a zone rectangle + candlestick wicks.
 function ZonexLogo({ size = 26 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      {/* Zone box */}
       <rect x="4" y="6" width="24" height="20" rx="3" stroke="#f59e0b" strokeWidth="1.5" opacity="0.35" />
-      {/* Diagonal "Z" stroke */}
       <path d="M8 10H24L8 22H24" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      {/* Emerald candle accents */}
       <line x1="11" y1="7" x2="11" y2="13" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="21" y1="19" x2="21" y2="25" stroke="#10b981" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
@@ -48,11 +44,13 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
     <header className="relative z-20 flex flex-wrap items-center gap-3 border-b border-white/[0.07] bg-[#0d1421]/95 px-4 py-3 shadow-[0_8px_30px_rgba(0,0,0,0.18)] backdrop-blur-xl sm:px-5">
       <div className="mr-auto flex items-center gap-3">
         <ZonexLogo size={26} />
-        <div className="flex flex-col leading-tight"><span className="text-sm font-bold tracking-[0.04em] text-white">{BRAND_NAME}</span><span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">AI trading intelligence</span></div>
+        <div className="flex flex-col leading-tight">
+          <span className="text-sm font-bold tracking-[0.04em] text-white">{BRAND_NAME}</span>
+          <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">AI trading intelligence</span>
+        </div>
         <DataBadge dataSource={dataSource} tr={tr} />
       </div>
 
-      {/* Language switcher */}
       <div className="flex rounded-lg border border-white/10 bg-[#080f1b] p-0.5">
         {LANGS.map((code) => (
           <button
@@ -67,7 +65,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </div>
 
-      {/* Pair selector */}
       <select
         value={symbol}
         onChange={(e) => onSymbol(e.target.value)}
@@ -78,7 +75,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </select>
 
-      {/* Timeframe selector */}
       <div className="flex rounded-lg border border-white/10 bg-[#080f1b] p-0.5">
         {TIMEFRAMES.map((tf) => (
           <button
@@ -93,7 +89,6 @@ export default function Navbar({ symbol, timeframe, price, prevClose, dataSource
         ))}
       </div>
 
-      {/* Price ticker */}
       <div className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#080f1b] px-3 py-1.5">
         <Activity size={14} className={up ? 'text-bull' : 'text-bear'} />
         <span className="tabular text-sm font-bold">{price != null ? formatPrice(symbol, price) : '—'}</span>
