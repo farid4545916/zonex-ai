@@ -4,6 +4,7 @@ import ChartContainer from './components/ChartContainer'
 import { resetChartDrawings } from './components/chartBridge'
 import AiSidebar from './components/AiSidebar'
 import MonetizationModal from './components/MonetizationModal'
+import RiskDisclaimerModal from './components/RiskDisclaimerModal'
 import { fetchCandles } from './services/marketApi'
 import { analyzeMarket, CREDIT_COST } from './services/aiAnalyzer'
 import { loadLang, saveLang, t, STEP_KEYS } from './i18n/translations'
@@ -29,7 +30,7 @@ export default function App() {
   const [timeframe, setTimeframe] = useState('15m')
   const [price, setPrice] = useState(null)
   const [prevClose, setPrevClose] = useState(null)
-  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'bybit' | 'twelvedata' | 'demo'
+  const [dataSource, setDataSource] = useState('demo') // 'binance' | 'bybit' | 'twelvedata' | 'finnhub' | 'demo'
 
   const [credits, setCredits] = useState(loadCredits)
   const [messages, setMessages] = useState([])
@@ -187,6 +188,8 @@ export default function App() {
         tr={tr}
         onAddCredits={addCredits}
       />
+
+      <RiskDisclaimerModal lang={lang} />
     </div>
   )
 }
