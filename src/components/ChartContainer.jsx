@@ -13,23 +13,24 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
   const candlesRef = useRef([])
   const pollTimerRef = useRef(null)
 
+  // ── Init chart once ──────────────────────────────────────────────────────────
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
 
     const chart = createChart(el, {
       layout: {
-        background: { color: '#101827' },
+        background: { color: '#16181f' },
         textColor: '#8b93a7',
         fontSize: 12,
       },
       grid: {
-        vertLines: { color: '#1c293b' },
-        horzLines: { color: '#1c293b' },
+        vertLines: { color: '#1e2130' },
+        horzLines: { color: '#1e2130' },
       },
       crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: '#273449' },
-      timeScale: { borderColor: '#273449', timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: '#262a35' },
+      timeScale: { borderColor: '#262a35', timeVisible: true, secondsVisible: false },
       autoSize: true,
     })
 
@@ -62,6 +63,7 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
     }
   }, [containerRef])
 
+  // ── Load data when symbol/timeframe changes + start/stop polling ─────────────
   useEffect(() => {
     let cancelled = false
 
@@ -80,6 +82,7 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
       chartRef.current?.timeScale().fitContent()
       onTick?.(candles[candles.length - 1].close, candles, source)
 
+      // Poll every 5s for live feeds only
       if (pollTimerRef.current) clearInterval(pollTimerRef.current)
       if (source !== 'demo') {
         pollTimerRef.current = setInterval(async () => {
@@ -89,8 +92,10 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
             if (!latest) return
             const arr = candlesRef.current
             if (arr[arr.length - 1].time === latest.time) {
+              // Update forming bar in-place
               arr[arr.length - 1] = latest
             } else {
+              // New bar opened — append and drop oldest
               arr.push(latest)
               if (arr.length > 300) arr.shift()
             }
@@ -117,10 +122,12 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
     }
   }, [symbol, timeframe, onTick])
 
+  // ── Draw / clear AI overlays when analysis arrives ───────────────────────────
   useEffect(() => {
     const series = seriesRef.current
     if (!series) return
 
+    // Remove previous price lines
     for (const pl of priceLinesRef.current) series.removePriceLine(pl)
     priceLinesRef.current = []
 
@@ -166,6 +173,7 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
     }
   }, [analysis])
 
+  // ── Reset drawings handler exposed via prop ──────────────────────────────────
   const resetDrawings = useCallback(() => {
     const series = seriesRef.current
     if (!series) return
@@ -174,6 +182,7 @@ export default function ChartContainer({ symbol, timeframe, analysis, onTick, co
     markersPluginRef.current?.setMarkers([])
   }, [])
 
+  // Expose resetDrawings to parent via a ref-like pattern
   useEffect(() => {
     if (containerRef.current) containerRef.current.__resetDrawings = resetDrawings
   }, [resetDrawings, containerRef])
