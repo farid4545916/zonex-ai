@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 
-const DISCLAIMER_KEY = "zonex_risk_accepted_v1";
+const DISCLAIMER_KEY = "zonex_risk_accepted_v2";
 
 export default function RiskDisclaimerModal({ lang = "fr" }) {
   const [open, setOpen] = useState(false);
