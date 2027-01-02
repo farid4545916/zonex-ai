@@ -138,6 +138,7 @@ async function requestMarket(params) {
 export async function fetchCandles(symbol = 'XAUUSD', tf = '15m', count = 300) {
   try {
     const json = await requestMarket({ symbol, interval: tf, outputsize: String(count), type: 'candles' })
+    if (!Array.isArray(json.candles) || !json.candles.length) throw new Error('no candles')
     const src = json.source || 'finnhub'
     rememberSource(symbol, src)
     return { candles: json.candles, source: src }
