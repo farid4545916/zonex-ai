@@ -154,12 +154,12 @@ export default function AiSidebar({ symbol, loading, messages, steps, analysis, 
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={tr.askPlaceholder(symbol)}
-          className="flex-1 rounded-lg border border-white/[0.07] bg-[#080f1b] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400/50 focus:border-amber-300/60 focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-white/[0.07] bg-[#080f1b] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-400/50 focus:border-amber-300/60 focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading || !input.trim()}
-          className="flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-[#101827] transition hover:bg-amber-400/85 disabled:opacity-40 disabled:pointer-events-none"
+          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-2 text-sm font-semibold text-[#101827] transition hover:bg-amber-400/85 disabled:opacity-40 disabled:pointer-events-none"
         >
           {loading ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
           {tr.analyzeBtn}
