@@ -8,18 +8,8 @@ import RiskDisclaimerModal from './components/RiskDisclaimerModal'
 import { fetchCandles } from './services/marketApi'
 import { analyzeMarket, CREDIT_COST } from './services/aiAnalyzer'
 import { loadLang, saveLang, t, STEP_KEYS } from './i18n/translations'
-import { CREDITS_STORAGE_KEY, START_CREDITS } from './config/monetization'
-
-function loadCredits() {
-  try {
-    const raw = localStorage.getItem(CREDITS_STORAGE_KEY)
-    const n = Number(raw)
-    if (raw !== null && Number.isFinite(n) && n >= 0) return n
-  } catch {
-    /* SSR / privacy mode */
-  }
-  return START_CREDITS
-}
+import AccessGate from './components/AccessGate'
+import { getToken, readCredits, signOut, useCredit } from './services/supabase'
 
 export default function App() {
   const [lang, setLang] = useState(loadLang)
@@ -32,7 +22,8 @@ export default function App() {
   const [prevClose, setPrevClose] = useState(null)
   const [dataSource, setDataSource] = useState('demo')
 
-  const [credits, setCredits] = useState(loadCredits)
+  const [credits, setCredits] = useState(0)
+  const [gate, setGate] = useState('login')
   const [messages, setMessages] = useState([])
   const [steps, setSteps] = useState([])
   const [analysis, setAnalysis] = useState(null)
@@ -43,15 +34,24 @@ export default function App() {
   const candlesRef = useRef([])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(CREDITS_STORAGE_KEY, String(credits))
-    } catch {
-      /* ignore */
+    async function init() {
+      try {
+        const token = await getToken()
+        if (!token) return setGate('login')
+        const solde = await readCredits(token)
+        setCredits(solde)
+        setGate(solde < CREDIT_COST ? 'locked' : null)
+      } catch {
+        signOut()
+        setGate('login')
+      }
     }
-  }, [credits])
+    init()
+  }, [])
 
-  function addCredits(amount) {
-    setCredits((c) => +(c + amount).toFixed(2))
+  function logout() {
+    signOut()
+    window.location.reload()
   }
 
   function changeLang(next) {
@@ -93,14 +93,22 @@ export default function App() {
 
   async function runAnalysis(prompt) {
     if (loading) return
-    if (credits < CREDIT_COST) {
-      setMessages((m) => [...m, { role: 'assistant', text: tr.outOfCredits }])
-      setShowMonetize(true)
-      return
-    }
+    if (credits < CREDIT_COST) return setGate('locked')
     if (!candlesRef.current.length) {
       const { candles } = await fetchCandles(symbol, timeframe, 300)
       candlesRef.current = candles
+    }
+
+    // Le serveur retire le crédit avant de lancer l'analyse.
+    setLoading(true)
+    try {
+      setCredits(await useCredit())
+    } catch (err) {
+      setLoading(false)
+      if (err.message === 'NO_CREDITS') return setGate('locked')
+      if (err.message === 'NO_SESSION') return setGate('login')
+      setMessages((m) => [...m, { role: 'assistant', text: lang === 'fr' ? 'Connexion au serveur impossible. Réessayez.' : 'Server unreachable. Please retry.' }])
+      return
     }
 
     setMessages((m) => [...m, { role: 'user', text: prompt }])
@@ -118,7 +126,6 @@ export default function App() {
 
     const result = await pending
     setAnalysis(result)
-    setCredits((c) => Math.max(0, +(c - CREDIT_COST).toFixed(2)))
 
     const biasLabel = result.bias === 'bearish' ? tr.biasBearish : tr.biasBullish
     let statusText
@@ -206,11 +213,10 @@ export default function App() {
       <MonetizationModal
         open={showMonetize}
         onClose={() => setShowMonetize(false)}
-        credits={credits}
         lang={lang}
-        tr={tr}
-        onAddCredits={addCredits}
       />
+
+      <AccessGate mode={gate} lang={lang} onLogout={logout} />
 
       <RiskDisclaimerModal lang={lang} />
     </div>
