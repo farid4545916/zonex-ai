@@ -14,7 +14,7 @@ function loadCredits() {
   try {
     const raw = localStorage.getItem(CREDITS_STORAGE_KEY)
     const n = Number(raw)
-    if (Number.isFinite(n) && n >= 0) return n
+    if (raw !== null && Number.isFinite(n) && n >= 0) return n
   } catch {
     /* SSR / privacy mode */
   }
@@ -38,6 +38,7 @@ export default function App() {
   const [analysis, setAnalysis] = useState(null)
   const [loading, setLoading] = useState(false)
 
+  const [tab, setTab] = useState('chart')
   const chartElRef = useRef(null)
   const candlesRef = useRef([])
 
@@ -149,17 +150,25 @@ export default function App() {
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-4 bg-[#090e18] p-3 sm:p-4 xl:flex-row xl:gap-5 xl:p-5">
-        <section className="flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0">
+        <div className="flex gap-2 xl:hidden">
+          {[['chart', lang === 'fr' ? 'Graphique' : 'Chart'], ['ai', lang === 'fr' ? 'Analyse' : 'Analysis']].map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${tab === id ? 'bg-amber-400 text-[#101827]' : 'bg-[#101827] text-slate-300'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <section className={`${tab === 'chart' ? 'flex' : 'hidden'} xl:flex min-h-[420px] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0`}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
             <div>
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.7)]" />
                 <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300/80">{lang === 'fr' ? 'Espace de marché' : 'Market workspace'}</span>
               </div>
-              <h1 className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl">{symbol} <span className="ml-1 text-sm font-medium text-slate-500">/ {timeframe}</span></h1>
+              <h1 className="mt-1 text-lg font-semibold tracking-tight text-white sm:text-xl">{symbol} <span className="ml-1 text-sm font-medium text-slate-400">/ {timeframe}</span></h1>
             </div>
             <div className="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-[#0b1220] px-3 py-2 text-xs text-slate-400">
-              <span className="text-slate-500">{lang === 'fr' ? 'Moteur' : 'Engine'}</span>
+              <span className="text-slate-400">{lang === 'fr' ? 'Moteur' : 'Engine'}</span>
               <span className="font-semibold text-slate-200">Zonex Intelligence</span>
               <span className="ml-1 rounded-md bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">AI</span>
             </div>
@@ -173,13 +182,13 @@ export default function App() {
               onTick={handleTick}
             />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-500 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] px-4 py-2.5 text-[10px] text-slate-400 sm:px-5">
             <span>{lang === 'fr' ? 'Analyse technique assistée par IA' : 'AI-assisted technical analysis'}</span>
             <span className="font-medium tracking-wide text-slate-400">ZONEX AI TERMINAL</span>
           </div>
         </section>
 
-        <section className="min-h-[480px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0 xl:w-[370px] xl:flex-none">
+        <section className={`${tab === 'ai' ? 'block' : 'hidden'} xl:block min-h-[480px] overflow-hidden rounded-2xl border border-white/[0.07] bg-[#101827] shadow-[0_18px_60px_rgba(0,0,0,0.22)] xl:min-h-0 xl:w-[370px] xl:flex-none`}>
           <AiSidebar
             symbol={symbol}
             loading={loading}
