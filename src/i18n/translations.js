@@ -16,7 +16,7 @@ const STRINGS = {
     credits: 'Crédits',
 
     // Empty state
-    emptyPrompt: (sym) => `Demandez au co-pilot de lire la structure, marquer la liquidité ou construire un plan sur ${sym}.`,
+    emptyPrompt: (sym) => `Bienvenue ! Comprenez un graphique en un clic : touchez « Analyser la structure ». Vous pouvez aussi demander au co-pilot de lire la structure, marquer la liquidité ou construire un plan sur ${sym}.`,
 
     // Progress
     analysisProgress: 'Progression de l’analyse',
@@ -116,7 +116,7 @@ const STRINGS = {
     credits: 'Credits',
 
     // Empty state
-    emptyPrompt: (sym) => `Ask the co-pilot to read structure, mark liquidity or build a setup for ${sym}.`,
+    emptyPrompt: (sym) => `Welcome! Understand a chart in one tap: press “Analyze structure”. You can also ask the co-pilot to read structure, mark liquidity or build a setup for ${sym}.`,
 
     // Progress
     analysisProgress: 'Analysis progress',
